@@ -32,7 +32,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import androidx.navigation.popUpTo
 import kotlinx.coroutines.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -52,7 +51,6 @@ class MainActivity : ComponentActivity() {
 }
 
 object Screens {
-    const val SPLASH = "splash"
     const val HOME = "home"
     const val VERSION_SELECT = "version_select"
     const val LAUNCHING = "launching/{versionName}"
@@ -62,10 +60,7 @@ object Screens {
 @Composable
 fun NovaraApp() {
     val nc = rememberNavController()
-    NavHost(navController = nc, startDestination = Screens.SPLASH) {
-        composable(Screens.SPLASH) {
-            SplashScreen(onFinish = { nc.navigate(Screens.HOME) { popUpTo(Screens.SPLASH) { inclusive = true } } })
-        }
+    NavHost(navController = nc, startDestination = Screens.HOME) {
         composable(Screens.HOME) {
             HomeScreen(onPlayClick = { nc.navigate(Screens.VERSION_SELECT) }, onSettingsClick = { nc.navigate(Screens.SETTINGS) })
         }
@@ -74,23 +69,6 @@ fun NovaraApp() {
             LaunchingScreen(versionName = it.arguments?.getString("versionName") ?: "Unknown", onBackClick = { nc.popBackStack() })
         }
         composable(Screens.SETTINGS) { SettingsScreen(onBackClick = { nc.popBackStack() }) }
-    }
-}
-
-@Composable
-fun SplashScreen(onFinish: () -> Unit) {
-    val purple = Color(0xFF9B6DFF)
-    var alpha by remember { mutableFloatStateOf(0f) }
-    val a by animateFloatAsState(targetValue = alpha, animationSpec = tween(1200), label = "fade")
-    LaunchedEffect(Unit) { alpha = 1f; delay(2200); onFinish() }
-    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF100D1C)), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text = "✦", color = purple, fontSize = 90.sp, modifier = Modifier.alpha(a))
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(text = "NOVARA", color = purple, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.alpha(a))
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(text = "Minecraft Java Launcher", color = Color.LightGray, fontSize = 13.sp, modifier = Modifier.alpha(a))
-        }
     }
 }
 
@@ -190,7 +168,7 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
                     Card(modifier = Modifier.fillMaxWidth().clickable {
                         if (version.status == "Ready to install") { version.progress = 0; GlobalScope.launch(Dispatchers.Main) { version.status = if (realInstall(version)) "Installed" else "Failed ❌" } }
                         else if (version.status.startsWith("Installed")) navController.navigate("launching/${version.name}")
-                    }, shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = cc)) {
+                    }, shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerContainer = cc)) {
                         Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(text = "⛏️", fontSize = 24.sp); Spacer(modifier = Modifier.width(16.dp))
                             Column {
