@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed // <-- IMPORT PENTING INI
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -135,8 +136,10 @@ fun VersionScreen(onBackClick: () -> Unit) {
                 Text(text = "Select Version", color = purple, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(modifier = Modifier.height(24.dp))
+            
+            // FIX UTAMA DI SINI WAK: itemsIndexed
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(versions) { version ->
+                itemsIndexed(versions) { index, version ->
                     val cardColor = when {
                         version.status.startsWith("Installed") -> Color(0xFF2E7D32)
                         version.status.startsWith("Downloading") -> Color(0xFF1565C0)
