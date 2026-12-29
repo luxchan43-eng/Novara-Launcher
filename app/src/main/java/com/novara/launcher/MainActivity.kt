@@ -33,7 +33,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.*
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.URL
@@ -147,6 +146,7 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
         )
     }
 
+    // Baca status + info dari storage pas layar dibuka
     LaunchedEffect(Unit) {
         val prefs = context.getPrefs()
         versions.forEach { version ->
@@ -157,46 +157,79 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
         }
     }
 
-    // DOWNLOAD BENERAN: ambil manifest Mojang, cari URL versi, download JSON-nya, parse
+    // Fungsi download dengan progress bar real (pakai ukuran file asli)
+    suspend fun downloadWithProgress(url: String, destFile: File, version: McVersion, label: String): Boolean {
+        return withContext(Dispatchers.IO) {
+            try {
+                val connection = URL(url).openConnection()
+                connection.connect()
+                val totalSize = connection.contentLengthLong
+                var downloadedSize = 0L
+                connection.getInputStream().use { input ->
+                    destFile.outputStream().use { output ->
+                        val buffer = ByteArray(8192)
+                        var bytesRead: Int
+                        while (input.read(buffer).also { bytesRead = it } != -1) {
+                            output.write(buffer, 0, bytesRead)
+                            downloadedSize += bytesRead
+                            val percent = if (totalSize > 0) ((downloadedSize * 100) / totalSize).toInt() else 0
+                            withContext(Dispatchers.Main) {
+                                version.progress = percent
+                                version.status = "$label $percent%"
+                            }
+                        }
+                    }
+                }
+                true
+            } catch (e: Exception) {
+                e.printStackTrace()
+                false
+            }
+        }
+    }
+
+    // LOGIKA INSTALL BENERAN: metadata -> JAR
     suspend fun realInstall(version: McVersion): Boolean {
         return withContext(Dispatchers.IO) {
             try {
-                // 1. Download version_manifest.json
-                val manifestUrl = "https://launchermeta.mojang.com/mc/game/version_manifest.json"
-                val manifestText = URL(manifestUrl).readText()
+                // 1. Ambil metadata (manifest + JSON versi)
+                withContext(Dispatchers.Main) { version.status = "Fetching metadata..." }
+                val manifestText = URL("https://launchermeta.mojang.com/mc/game/version_manifest.json").readText()
                 val manifestJson = JSONObject(manifestText)
-                val versionsArray: JSONArray = manifestJson.getJSONArray("versions")
-
-                // 2. Cari URL JSON spesifik versi yang dipilih
+                val versionsArray = manifestJson.getJSONArray("versions")
                 var versionUrl = ""
                 for (i in 0 until versionsArray.length()) {
                     val obj = versionsArray.getJSONObject(i)
-                    if (obj.getString("id") == version.name) {
-                        versionUrl = obj.getString("url")
-                        break
-                    }
+                    if (obj.getString("id") == version.name) { versionUrl = obj.getString("url"); break }
                 }
                 if (versionUrl.isEmpty()) return@withContext false
 
-                // 3. Download JSON versi itu
-                val versionJsonText = URL(versionUrl).readText()
-                val versionJson = JSONObject(versionJsonText)
+                val versionJson = JSONObject(URL(versionUrl).readText())
 
-                // 4. Parse info (jumlah libraries)
+                // 2. Parse info metadata
                 val libCount = versionJson.optJSONArray("libraries")?.length() ?: 0
                 val mainClass = versionJson.optString("mainClass", "?")
-                val infoText = "Libraries: $libCount • Main: ${mainClass.substringAfterLast('.')}"
+                val clientObj = versionJson.getJSONObject("downloads").getJSONObject("client")
+                val jarUrl = clientObj.getString("url")
+                val jarSizeBytes = clientObj.getLong("size")
 
-                // 5. Simpen file + info ke storage
-                val destFile = File(context.filesDir, "version_${version.name}.json")
-                destFile.writeText(versionJsonText)
+                // 3. Download file JAR beneran (dengan progress)
+                val destJar = File(context.filesDir, "minecraft_${version.name}.jar")
+                if (!destJar.exists()) {
+                    val ok = downloadWithProgress(jarUrl, destJar, version, "JAR")
+                    if (!ok) return@withContext false
+                }
+
+                // 4. Simpen hasil
+                val jarMB = String.format("%.1f", jarSizeBytes / 1024.0 / 1024.0)
+                val infoText = "JAR: ${jarMB}MB • Libs: $libCount • Main: ${mainClass.substringAfterLast('.')}"
                 context.getPrefs().edit()
                     .putBoolean("installed_${version.name}", true)
                     .putString("info_${version.name}", infoText)
                     .apply()
-
                 withContext(Dispatchers.Main) {
                     version.info = infoText
+                    version.progress = 100
                 }
                 true
             } catch (e: Exception) {
@@ -219,19 +252,19 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
                 itemsIndexed(versions) { index, version ->
                     val cardColor = when {
                         version.status.startsWith("Installed") -> Color(0xFF2E7D32)
-                        version.status.startsWith("Downloading") -> Color(0xFF1565C0)
+                        version.status.startsWith("JAR") || version.status.startsWith("Fetching") -> Color(0xFF1565C0)
                         else -> Color(0xFF1A152E)
                     }
                     val statusText = when {
                         version.status.startsWith("Installed") -> "✅ Installed"
-                        version.status.startsWith("Downloading") -> version.status
+                        version.status.startsWith("JAR") || version.status.startsWith("Fetching") -> version.status
                         else -> "Java Edition • Ready to install"
                     }
 
                     Card(
                         modifier = Modifier.fillMaxWidth().clickable {
                             if (version.status == "Ready to install") {
-                                version.status = "Downloading..."
+                                version.progress = 0
                                 GlobalScope.launch(Dispatchers.Main) {
                                     val success = realInstall(version)
                                     version.status = if (success) "Installed" else "Failed ❌"
@@ -252,6 +285,14 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
                                 if (version.status.startsWith("Installed") && version.info.isNotEmpty()) {
                                     Text(text = version.info, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
                                 }
+                                if (version.status.startsWith("JAR")) {
+                                    LinearProgressIndicator(
+                                        progress = { version.progress / 100f },
+                                        modifier = Modifier.fillMaxWidth().height(4.dp).padding(top = 8.dp),
+                                        color = Color.White,
+                                        trackColor = Color.White.copy(alpha = 0.3f)
+                                    )
+                                }
                             }
                         }
                     }
@@ -266,23 +307,10 @@ fun LaunchingScreen(versionName: String, onBackClick: () -> Unit) {
     val background = Color(0xFF100D1C)
     val purple = Color(0xFF9B6DFF)
     var targetProgress by remember { mutableFloatStateOf(0f) }
-    val animatedProgress by animateFloatAsState(
-        targetValue = targetProgress,
-        animationSpec = tween(durationMillis = 3000),
-        label = "LaunchProgress"
-    )
+    val animatedProgress by animateFloatAsState(targetValue = targetProgress, animationSpec = tween(3000), label = "p")
     var rotation by remember { mutableFloatStateOf(0f) }
-    val animatedRotation by animateFloatAsState(
-        targetValue = rotation,
-        animationSpec = tween(durationMillis = 3000),
-        label = "StarRotation"
-    )
-    LaunchedEffect(Unit) {
-        rotation = 360f
-        targetProgress = 1f
-        delay(3500)
-        onBackClick()
-    }
+    val animatedRotation by animateFloatAsState(targetValue = rotation, animationSpec = tween(3000), label = "r")
+    LaunchedEffect(Unit) { rotation = 360f; targetProgress = 1f; delay(3500); onBackClick() }
     MaterialTheme {
         Column(
             modifier = Modifier.fillMaxSize().background(background).padding(24.dp),
