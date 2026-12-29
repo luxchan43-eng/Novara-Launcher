@@ -10,7 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -21,6 +21,10 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -118,8 +122,19 @@ fun VersionScreen(onBackClick: () -> Unit) {
     val background = Color(0xFF100D1C)
     val purple = Color(0xFF9B6DFF)
     
-    // Daftar versi dummy buat contoh
-    val versions = listOf("1.20.4", "1.20.1", "1.19.4", "1.18.2", "1.16.5")
+    // Data class buat nyimpen info versi
+    data class McVersion(val name: String, var status: String)
+
+    // State buat nyimpen list versi & statusnya
+    val versions = remember { 
+        mutableStateListOf(
+            McVersion("1.20.4", "Ready to install"),
+            McVersion("1.20.1", "Ready to install"),
+            McVersion("1.19.4", "Ready to install"),
+            McVersion("1.18.2", "Ready to install"),
+            McVersion("1.16.5", "Ready to install")
+        ) 
+    }
 
     MaterialTheme {
         Column(
@@ -128,7 +143,6 @@ fun VersionScreen(onBackClick: () -> Unit) {
                 .background(background)
                 .padding(24.dp)
         ) {
-            // Header & Tombol Back
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -150,37 +164,57 @@ fun VersionScreen(onBackClick: () -> Unit) {
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // List Versi
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(versions) { version ->
+                    // Tentukan warna & teks berdasarkan status
+                    val cardColor = when(version.status) {
+                        "Installed" -> Color(0xFF2E7D32) // Hijau kalau udah install
+                        "Downloading..." -> Color(0xFF1565C0) // Biru kalau lagi download
+                        else -> Color(0xFF1A152E) // Ungu gelap default
+                    }
+                    
+                    val statusText = when(version.status) {
+                        "Installed" -> "✅ Installed"
+                        "Downloading..." -> "⏳ Downloading..."
+                        else -> "Java Edition • Ready to install"
+                    }
+
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { 
-                                // Nanti di sini logika install versi ini
+                                // LOGIKA KLIK DI SINI
+                                if (version.status == "Ready to install") {
+                                    // Ubah status jadi downloading (simulasi)
+                                    version.status = "Downloading..."
+                                    
+                                    // Nanti di sini kita taruh logic download beneran
+                                    // Contoh simulasi selesai download setelah 2 detik:
+                                    GlobalScope.launch(Dispatchers.Main) {
+                                        delay(2000)
+                                        version.status = "Installed"
+                                    }
+                                }
                             },
                         shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1A152E))
+                        colors = CardDefaults.cardColors(containerColor = cardColor)
                     ) {
                         Row(
                             modifier = Modifier.padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "⛏️",
-                                fontSize = 24.sp
-                            )
+                            Text(text = "⛏️", fontSize = 24.sp)
                             Spacer(modifier = Modifier.width(16.dp))
                             Column {
                                 Text(
-                                    text = "Minecraft $version",
+                                    text = "Minecraft ${version.name}",
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 16.sp
                                 )
                                 Text(
-                                    text = "Java Edition • Ready to install",
-                                    color = Color.Gray,
+                                    text = statusText,
+                                    color = Color.LightGray,
                                     fontSize = 12.sp
                                 )
                             }
