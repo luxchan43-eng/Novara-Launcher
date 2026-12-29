@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -35,7 +34,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-// Nama route buat navigasi
 object Screens {
     const val HOME = "home"
     const val VERSION_SELECT = "version_select"
@@ -48,13 +46,11 @@ fun NovaraApp() {
     NavHost(navController = navController, startDestination = Screens.HOME) {
         composable(Screens.HOME) {
             HomeScreen(onPlayClick = { 
-                // Pindah ke layar pilih versi pas tombol diklik
                 navController.navigate(Screens.VERSION_SELECT) 
             })
         }
         composable(Screens.VERSION_SELECT) {
             VersionScreen(onBackClick = { 
-                // Balik ke home
                 navController.popBackStack() 
             })
         }
@@ -93,7 +89,7 @@ fun HomeScreen(onPlayClick: () -> Unit) {
             Spacer(modifier = Modifier.height(40.dp))
 
             Button(
-                onClick = onPlayClick, // <-- Panggil fungsi navigasi di sini
+                onClick = onPlayClick,
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = purple),
                 modifier = Modifier.fillMaxWidth(0.8f)
@@ -122,10 +118,8 @@ fun VersionScreen(onBackClick: () -> Unit) {
     val background = Color(0xFF100D1C)
     val purple = Color(0xFF9B6DFF)
     
-    // Data class buat nyimpen info versi
     data class McVersion(val name: String, var status: String)
 
-    // State buat nyimpen list versi & statusnya
     val versions = remember { 
         mutableStateListOf(
             McVersion("1.20.4", "Ready to install"),
@@ -166,11 +160,10 @@ fun VersionScreen(onBackClick: () -> Unit) {
 
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(versions) { version ->
-                    // Tentukan warna & teks berdasarkan status
                     val cardColor = when(version.status) {
-                        "Installed" -> Color(0xFF2E7D32) // Hijau kalau udah install
-                        "Downloading..." -> Color(0xFF1565C0) // Biru kalau lagi download
-                        else -> Color(0xFF1A152E) // Ungu gelap default
+                        "Installed" -> Color(0xFF2E7D32)
+                        "Downloading..." -> Color(0xFF1565C0)
+                        else -> Color(0xFF1A152E)
                     }
                     
                     val statusText = when(version.status) {
@@ -183,13 +176,9 @@ fun VersionScreen(onBackClick: () -> Unit) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { 
-                                // LOGIKA KLIK DI SINI
                                 if (version.status == "Ready to install") {
-                                    // Ubah status jadi downloading (simulasi)
                                     version.status = "Downloading..."
                                     
-                                    // Nanti di sini kita taruh logic download beneran
-                                    // Contoh simulasi selesai download setelah 2 detik:
                                     GlobalScope.launch(Dispatchers.Main) {
                                         delay(2000)
                                         version.status = "Installed"
