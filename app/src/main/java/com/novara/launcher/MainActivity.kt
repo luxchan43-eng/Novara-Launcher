@@ -32,6 +32,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.navigation.popUpTo
 import kotlinx.coroutines.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -40,23 +41,18 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 fun Context.getPrefs() = getSharedPreferences("novara_prefs", Context.MODE_PRIVATE)
-
-// Helper: download teks dengan timeout biar gak hang selamanya
 fun fetchText(url: String): String {
-    val conn = URL(url).openConnection() as HttpURLConnection
-    conn.connectTimeout = 10000
-    conn.readTimeout = 15000
-    return conn.inputStream.bufferedReader().use { it.readText() }.also { conn.disconnect() }
+    val c = URL(url).openConnection() as HttpURLConnection
+    c.connectTimeout = 10000; c.readTimeout = 15000
+    return c.inputStream.bufferedReader().use { it.readText() }.also { c.disconnect() }
 }
 
 class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContent { NovaraApp() }
-    }
+    override fun onCreate(s: Bundle?) { super.onCreate(s); setContent { NovaraApp() } }
 }
 
 object Screens {
+    const val SPLASH = "splash"
     const val HOME = "home"
     const val VERSION_SELECT = "version_select"
     const val LAUNCHING = "launching/{versionName}"
@@ -65,280 +61,143 @@ object Screens {
 
 @Composable
 fun NovaraApp() {
-    val navController = rememberNavController()
-    NavHost(navController = navController, startDestination = Screens.HOME) {
+    val nc = rememberNavController()
+    NavHost(navController = nc, startDestination = Screens.SPLASH) {
+        composable(Screens.SPLASH) {
+            SplashScreen(onFinish = { nc.navigate(Screens.HOME) { popUpTo(Screens.SPLASH) { inclusive = true } } })
+        }
         composable(Screens.HOME) {
-            HomeScreen(
-                onPlayClick = { navController.navigate(Screens.VERSION_SELECT) },
-                onSettingsClick = { navController.navigate(Screens.SETTINGS) }
-            )
+            HomeScreen(onPlayClick = { nc.navigate(Screens.VERSION_SELECT) }, onSettingsClick = { nc.navigate(Screens.SETTINGS) })
         }
-        composable(Screens.VERSION_SELECT) {
-            VersionScreen(
-                onBackClick = { navController.popBackStack() },
-                navController = navController
-            )
+        composable(Screens.VERSION_SELECT) { VersionScreen(onBackClick = { nc.popBackStack() }, navController = nc) }
+        composable(route = Screens.LAUNCHING, arguments = listOf(navArgument("versionName") { type = NavType.StringType })) {
+            LaunchingScreen(versionName = it.arguments?.getString("versionName") ?: "Unknown", onBackClick = { nc.popBackStack() })
         }
-        composable(
-            route = Screens.LAUNCHING,
-            arguments = listOf(navArgument("versionName") { type = NavType.StringType })
-        ) { backStackEntry ->
-            val versionName = backStackEntry.arguments?.getString("versionName") ?: "Unknown"
-            LaunchingScreen(
-                versionName = versionName,
-                onBackClick = { navController.popBackStack() }
-            )
-        }
-        composable(Screens.SETTINGS) {
-            SettingsScreen(onBackClick = { navController.popBackStack() })
+        composable(Screens.SETTINGS) { SettingsScreen(onBackClick = { nc.popBackStack() }) }
+    }
+}
+
+@Composable
+fun SplashScreen(onFinish: () -> Unit) {
+    val purple = Color(0xFF9B6DFF)
+    var alpha by remember { mutableFloatStateOf(0f) }
+    val a by animateFloatAsState(targetValue = alpha, animationSpec = tween(1200), label = "fade")
+    LaunchedEffect(Unit) { alpha = 1f; delay(2200); onFinish() }
+    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF100D1C)), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(text = "✦", color = purple, fontSize = 90.sp, modifier = Modifier.alpha(a))
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(text = "NOVARA", color = purple, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.alpha(a))
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(text = "Minecraft Java Launcher", color = Color.LightGray, fontSize = 13.sp, modifier = Modifier.alpha(a))
         }
     }
 }
 
 @Composable
 fun HomeScreen(onPlayClick: () -> Unit, onSettingsClick: () -> Unit) {
-    val background = Color(0xFF100D1C)
-    val purple = Color(0xFF9B6DFF)
-    Box(modifier = Modifier.fillMaxSize().background(background)) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
+    val bg = Color(0xFF100D1C); val purple = Color(0xFF9B6DFF)
+    Box(modifier = Modifier.fillMaxSize().background(bg)) {
+        Column(modifier = Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text(text = "✦ NOVARA", color = purple, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(modifier = Modifier.height(8.dp))
             Text(text = "Minecraft Java Launcher", color = Color.LightGray, fontSize = 14.sp)
             Spacer(modifier = Modifier.height(40.dp))
-            Button(
-                onClick = onPlayClick,
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = purple),
-                modifier = Modifier.fillMaxWidth(0.8f)
-            ) {
+            Button(onClick = onPlayClick, shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = purple), modifier = Modifier.fillMaxWidth(0.8f)) {
                 Text(text = "PLAY MINECRAFT", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
             Spacer(modifier = Modifier.height(20.dp))
             Text(text = "NOVARA LAUNCHER • v1.0", color = Color.Gray, fontSize = 11.sp)
         }
-        IconButton(
-            onClick = onSettingsClick,
-            modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Settings,
-                contentDescription = "Settings",
-                tint = Color.LightGray,
-                modifier = Modifier.size(28.dp)
-            )
+        IconButton(onClick = onSettingsClick, modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)) {
+            Icon(imageVector = Icons.Default.Settings, contentDescription = "Settings", tint = Color.LightGray, modifier = Modifier.size(28.dp))
         }
     }
 }
 
 @Composable
 fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
-    val background = Color(0xFF100D1C)
-    val purple = Color(0xFF9B6DFF)
+    val bg = Color(0xFF100D1C); val purple = Color(0xFF9B6DFF)
     val context = LocalContext.current
-
     val versions = remember {
         mutableStateListOf(
-            McVersion("1.21.4", "Ready to install"),
-            McVersion("1.21.1", "Ready to install"),
-            McVersion("1.20.4", "Ready to install"),
-            McVersion("1.20.1", "Ready to install"),
-            McVersion("1.19.4", "Ready to install"),
-            McVersion("1.19.2", "Ready to install"),
-            McVersion("1.18.2", "Ready to install"),
-            McVersion("1.16.5", "Ready to install"),
-            McVersion("1.12.2", "Ready to install"),
-            McVersion("1.8.9", "Ready to install"),
+            McVersion("1.21.4", "Ready to install"), McVersion("1.21.1", "Ready to install"),
+            McVersion("1.20.4", "Ready to install"), McVersion("1.20.1", "Ready to install"),
+            McVersion("1.19.4", "Ready to install"), McVersion("1.19.2", "Ready to install"),
+            McVersion("1.18.2", "Ready to install"), McVersion("1.16.5", "Ready to install"),
+            McVersion("1.12.2", "Ready to install"), McVersion("1.8.9", "Ready to install"),
             McVersion("1.7.10", "Ready to install")
         )
     }
-
     LaunchedEffect(Unit) {
-        val prefs = context.getPrefs()
-        versions.forEach { version ->
-            if (prefs.getBoolean("installed_${version.name}", false)) {
-                version.status = "Installed"
-                version.info = prefs.getString("info_${version.name}", "") ?: ""
-            }
-        }
+        val p = context.getPrefs()
+        versions.forEach { v -> if (p.getBoolean("installed_${v.name}", false)) { v.status = "Installed"; v.info = p.getString("info_${v.name}", "") ?: "" } }
     }
-
-    // Download 1 file dengan progress
-    suspend fun downloadOne(url: String, destFile: File, onProgress: (Int) -> Unit): Boolean {
-        return withContext(Dispatchers.IO) {
-            try {
-                val conn = URL(url).openConnection() as HttpURLConnection
-                conn.connectTimeout = 10000
-                conn.readTimeout = 20000
-                val totalSize = conn.contentLengthLong
-                var downloadedSize = 0L
-                conn.inputStream.use { input ->
-                    destFile.outputStream().use { output ->
-                        val buffer = ByteArray(8192)
-                        var bytesRead: Int
-                        while (input.read(buffer).also { bytesRead = it } != -1) {
-                            output.write(buffer, 0, bytesRead)
-                            downloadedSize += bytesRead
-                            val percent = if (totalSize > 0) ((downloadedSize * 100) / totalSize).toInt() else 0
-                            onProgress(percent)
-                        }
-                    }
-                }
-                conn.disconnect()
-                true
-            } catch (e: Exception) {
-                e.printStackTrace()
-                destFile.delete() // hapus file setengah jadi biar gak korup
-                false
-            }
-        }
+    suspend fun downloadOne(url: String, dest: File): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val c = URL(url).openConnection() as HttpURLConnection
+            c.connectTimeout = 10000; c.readTimeout = 20000
+            c.inputStream.use { i -> dest.outputStream().use { o -> val b = ByteArray(8192); var r: Int; while (i.read(b).also { r = it } != -1) o.write(b, 0, r) } }
+            c.disconnect(); true
+        } catch (e: Exception) { e.printStackTrace(); dest.delete(); false }
     }
-
-    // LOGIKA INSTALL LENGKAP: metadata -> JAR -> LIBRARIES
-    suspend fun realInstall(version: McVersion): Boolean {
-        return withContext(Dispatchers.IO) {
-            try {
-                // 1. Metadata
-                withContext(Dispatchers.Main) { version.status = "Fetching metadata..." }
-                val manifestJson = JSONObject(fetchText("https://launchermeta.mojang.com/mc/game/version_manifest.json"))
-                val versionsArray: JSONArray = manifestJson.getJSONArray("versions")
-                var versionUrl = ""
-                for (i in 0 until versionsArray.length()) {
-                    val obj = versionsArray.getJSONObject(i)
-                    if (obj.getString("id") == version.name) { versionUrl = obj.getString("url"); break }
-                }
-                if (versionUrl.isEmpty()) return@withContext false
-
-                val versionJson = JSONObject(fetchText(versionUrl))
-                val clientObj = versionJson.getJSONObject("downloads").getJSONObject("client")
-                val jarUrl = clientObj.getString("url")
-                val jarSizeBytes = clientObj.getLong("size")
-                val mainClass = versionJson.optString("mainClass", "?")
-
-                // 2. Download JAR client
-                val destJar = File(context.filesDir, "minecraft_${version.name}.jar")
-                if (!destJar.exists()) {
-                    val ok = downloadOne(jarUrl, destJar) { percent ->
-                        // progress JAR diabaikan di UI, langsung ke status
-                    }
-                    if (!ok) return@withContext false
-                }
-                withContext(Dispatchers.Main) {
-                    version.status = "JAR 100%"
-                    version.progress = 100
-                }
-
-                // 3. Kumpulin daftar library yang valid
-                val libsArray = versionJson.optJSONArray("libraries")
-                val libEntries = mutableListOf<Pair<String, String>>() // path -> url
-                if (libsArray != null) {
-                    for (i in 0 until libsArray.length()) {
-                        val lib = libsArray.getJSONObject(i)
-                        val artifact = lib.optJSONObject("downloads")?.optJSONObject("artifact") ?: continue
-                        val path = artifact.optString("path", "")
-                        val url = artifact.optString("url", "")
-                        if (path.isNotEmpty() && url.isNotEmpty()) libEntries.add(path to url)
-                    }
-                }
-
-                // 4. Download libraries satu-satu
-                val libsDir = File(context.filesDir, "libraries")
-                val total = libEntries.size
-                var downloaded = 0
-                for ((path, url) in libEntries) {
-                    val outFile = File(libsDir, path)
-                    if (!outFile.exists()) {
-                        outFile.parentFile?.mkdirs()
-                        val ok = downloadOne(url, outFile) { }
-                        if (!ok) return@withContext false
-                    }
-                    downloaded++
-                    val percent = if (total > 0) (downloaded * 100) / total else 100
-                    withContext(Dispatchers.Main) {
-                        version.status = "Libs $downloaded/$total ($percent%)"
-                        version.progress = percent
-                    }
-                }
-
-                // 5. Simpen hasil
-                val jarMB = String.format("%.1f", jarSizeBytes / 1024.0 / 1024.0)
-                val infoText = "JAR: ${jarMB}MB • Libs: $downloaded/$total • Main: ${mainClass.substringAfterLast('.')}"
-                context.getPrefs().edit()
-                    .putBoolean("installed_${version.name}", true)
-                    .putString("info_${version.name}", infoText)
-                    .apply()
-                withContext(Dispatchers.Main) {
-                    version.info = infoText
-                    version.progress = 100
-                }
-                true
-            } catch (e: Exception) {
-                e.printStackTrace()
-                false
+    suspend fun realInstall(version: McVersion): Boolean = withContext(Dispatchers.IO) {
+        try {
+            withContext(Dispatchers.Main) { version.status = "Fetching metadata..." }
+            val arr = JSONObject(fetchText("https://launchermeta.mojang.com/mc/game/version_manifest.json")).getJSONArray("versions")
+            var vUrl = ""
+            for (i in 0 until arr.length()) { val o = arr.getJSONObject(i); if (o.getString("id") == version.name) { vUrl = o.getString("url"); break } }
+            if (vUrl.isEmpty()) return@withContext false
+            val vj = JSONObject(fetchText(vUrl))
+            val co = vj.getJSONObject("downloads").getJSONObject("client")
+            val jarMB = String.format("%.1f", co.getLong("size") / 1024.0 / 1024.0)
+            val mainClass = vj.optString("mainClass", "?")
+            val jar = File(context.filesDir, "minecraft_${version.name}.jar")
+            if (!jar.exists() && !downloadOne(co.getString("url"), jar)) return@withContext false
+            withContext(Dispatchers.Main) { version.status = "JAR 100%"; version.progress = 100 }
+            val libs = vj.optJSONArray("libraries"); val list = mutableListOf<Pair<String, String>>()
+            if (libs != null) for (i in 0 until libs.length()) {
+                val a = libs.getJSONObject(i).optJSONObject("downloads")?.optJSONObject("artifact") ?: continue
+                val pth = a.optString("path", ""); val u = a.optString("url", "")
+                if (pth.isNotEmpty() && u.isNotEmpty()) list.add(pth to u)
             }
-        }
+            val dir = File(context.filesDir, "libraries"); var done = 0; val tot = list.size
+            for ((pth, u) in list) {
+                val f = File(dir, pth)
+                if (!f.exists()) { f.parentFile?.mkdirs(); if (!downloadOne(u, f)) return@withContext false }
+                done++; val pc = if (tot > 0) done * 100 / tot else 100
+                withContext(Dispatchers.Main) { version.status = "Libs $done/$tot ($pc%)"; version.progress = pc }
+            }
+            val info = "JAR: ${jarMB}MB • Libs: $done/$tot • Main: ${mainClass.substringAfterLast('.')}"
+            context.getPrefs().edit().putBoolean("installed_${version.name}", true).putString("info_${version.name}", info).apply()
+            withContext(Dispatchers.Main) { version.info = info; version.progress = 100 }
+            true
+        } catch (e: Exception) { e.printStackTrace(); false }
     }
-
     MaterialTheme {
-        Column(modifier = Modifier.fillMaxSize().background(background).padding(24.dp)) {
+        Column(modifier = Modifier.fillMaxSize().background(bg).padding(24.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(text = "← Back", color = Color.LightGray, fontSize = 16.sp, modifier = Modifier.clickable { onBackClick() })
                 Spacer(modifier = Modifier.weight(1f))
                 Text(text = "Select Version", color = purple, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(modifier = Modifier.height(24.dp))
-
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                itemsIndexed(versions) { index, version ->
-                    val isBusy = version.status.startsWith("JAR") ||
-                                 version.status.startsWith("Libs") ||
-                                 version.status.startsWith("Fetching")
-                    val cardColor = when {
-                        version.status.startsWith("Installed") -> Color(0xFF2E7D32)
-                        isBusy -> Color(0xFF1565C0)
-                        else -> Color(0xFF1A152E)
-                    }
-                    val statusText = when {
-                        version.status.startsWith("Installed") -> "✅ Installed"
-                        isBusy -> version.status
-                        else -> "Java Edition • Ready to install"
-                    }
-
-                    Card(
-                        modifier = Modifier.fillMaxWidth().clickable {
-                            if (version.status == "Ready to install") {
-                                version.progress = 0
-                                GlobalScope.launch(Dispatchers.Main) {
-                                    val success = realInstall(version)
-                                    version.status = if (success) "Installed" else "Failed ❌"
-                                }
-                            } else if (version.status.startsWith("Installed")) {
-                                navController.navigate("launching/${version.name}")
-                            }
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = cardColor)
-                    ) {
+                itemsIndexed(versions) { _, version ->
+                    val busy = version.status.startsWith("JAR") || version.status.startsWith("Libs") || version.status.startsWith("Fetching")
+                    val cc = when { version.status.startsWith("Installed") -> Color(0xFF2E7D32); busy -> Color(0xFF1565C0); else -> Color(0xFF1A152E) }
+                    val st = when { version.status.startsWith("Installed") -> "✅ Installed"; busy -> version.status; else -> "Java Edition • Ready to install" }
+                    Card(modifier = Modifier.fillMaxWidth().clickable {
+                        if (version.status == "Ready to install") { version.progress = 0; GlobalScope.launch(Dispatchers.Main) { version.status = if (realInstall(version)) "Installed" else "Failed ❌" } }
+                        else if (version.status.startsWith("Installed")) navController.navigate("launching/${version.name}")
+                    }, shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = cc)) {
                         Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = "⛏️", fontSize = 24.sp)
-                            Spacer(modifier = Modifier.width(16.dp))
+                            Text(text = "⛏️", fontSize = 24.sp); Spacer(modifier = Modifier.width(16.dp))
                             Column {
                                 Text(text = "Minecraft ${version.name}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                                Text(text = statusText, color = Color.LightGray, fontSize = 12.sp)
-                                if (version.status.startsWith("Installed") && version.info.isNotEmpty()) {
-                                    Text(text = version.info, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
-                                }
-                                if (version.status.startsWith("JAR") || version.status.startsWith("Libs")) {
-                                    LinearProgressIndicator(
-                                        progress = { version.progress / 100f },
-                                        modifier = Modifier.fillMaxWidth().height(4.dp).padding(top = 8.dp),
-                                        color = Color.White,
-                                        trackColor = Color.White.copy(alpha = 0.3f)
-                                    )
-                                }
+                                Text(text = st, color = Color.LightGray, fontSize = 12.sp)
+                                if (version.status.startsWith("Installed") && version.info.isNotEmpty()) Text(text = version.info, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
+                                if (version.status.startsWith("JAR") || version.status.startsWith("Libs")) LinearProgressIndicator(progress = { version.progress / 100f }, modifier = Modifier.fillMaxWidth().height(4.dp).padding(top = 8.dp), color = Color.White, trackColor = Color.White.copy(alpha = 0.3f))
                             }
                         }
                     }
@@ -350,76 +209,58 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
 
 @Composable
 fun LaunchingScreen(versionName: String, onBackClick: () -> Unit) {
-    val background = Color(0xFF100D1C)
-    val purple = Color(0xFF9B6DFF)
-    var targetProgress by remember { mutableFloatStateOf(0f) }
-    val animatedProgress by animateFloatAsState(targetValue = targetProgress, animationSpec = tween(3000), label = "p")
-    var rotation by remember { mutableFloatStateOf(0f) }
-    val animatedRotation by animateFloatAsState(targetValue = rotation, animationSpec = tween(3000), label = "r")
-    LaunchedEffect(Unit) { rotation = 360f; targetProgress = 1f; delay(3500); onBackClick() }
+    val bg = Color(0xFF100D1C); val purple = Color(0xFF9B6DFF)
+    var tp by remember { mutableFloatStateOf(0f) }; val ap by animateFloatAsState(tp, tween(3000), label = "p")
+    var rot by remember { mutableFloatStateOf(0f) }; val ar by animateFloatAsState(rot, tween(3000), label = "r")
+    LaunchedEffect(Unit) { rot = 360f; tp = 1f; delay(3500); onBackClick() }
     MaterialTheme {
-        Column(
-            modifier = Modifier.fillMaxSize().background(background).padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(text = "✦", color = purple, fontSize = 80.sp, modifier = Modifier.rotate(animatedRotation))
+        Column(modifier = Modifier.fillMaxSize().background(bg).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(text = "✦", color = purple, fontSize = 80.sp, modifier = Modifier.rotate(ar))
             Spacer(modifier = Modifier.height(32.dp))
             Text(text = "Launching...", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(8.dp))
             Text(text = "Minecraft $versionName", color = Color.LightGray, fontSize = 18.sp)
             Spacer(modifier = Modifier.height(40.dp))
-            LinearProgressIndicator(
-                progress = { animatedProgress },
-                modifier = Modifier.fillMaxWidth(0.8f).height(8.dp),
-                color = purple,
-                trackColor = Color.Gray.copy(alpha = 0.2f)
-            )
+            LinearProgressIndicator(progress = { ap }, modifier = Modifier.fillMaxWidth(0.8f).height(8.dp), color = purple, trackColor = Color.Gray.copy(alpha = 0.2f))
             Spacer(modifier = Modifier.height(48.dp))
-            OutlinedButton(onClick = onBackClick, shape = RoundedCornerShape(12.dp)) {
-                Text("Cancel Launch", color = Color.LightGray, fontSize = 14.sp)
-            }
+            OutlinedButton(onClick = onBackClick, shape = RoundedCornerShape(12.dp)) { Text("Cancel Launch", color = Color.LightGray, fontSize = 14.sp) }
         }
     }
 }
 
 @Composable
 fun SettingsScreen(onBackClick: () -> Unit) {
-    val background = Color(0xFF100D1C)
-    val purple = Color(0xFF9B6DFF)
+    val bg = Color(0xFF100D1C); val purple = Color(0xFF9B6DFF)
     val context = LocalContext.current
-    var ramAllocation by remember { mutableIntStateOf(context.getPrefs().getInt("ram_mb", 1024)) }
-    var useCustomArgs by remember { mutableStateOf(context.getPrefs().getBoolean("custom_args", false)) }
-    LaunchedEffect(ramAllocation) { context.getPrefs().edit().putInt("ram_mb", ramAllocation).apply() }
-    LaunchedEffect(useCustomArgs) { context.getPrefs().edit().putBoolean("custom_args", useCustomArgs).apply() }
+    var ram by remember { mutableIntStateOf(context.getPrefs().getInt("ram_mb", 1024)) }
+    var custom by remember { mutableStateOf(context.getPrefs().getBoolean("custom_args", false)) }
+    LaunchedEffect(ram) { context.getPrefs().edit().putInt("ram_mb", ram).apply() }
+    LaunchedEffect(custom) { context.getPrefs().edit().putBoolean("custom_args", custom).apply() }
     MaterialTheme {
-        Column(modifier = Modifier.fillMaxSize().background(background).padding(24.dp)) {
+        Column(modifier = Modifier.fillMaxSize().background(bg).padding(24.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBackClick) {
-                    Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.LightGray)
-                }
+                IconButton(onClick = onBackClick) { Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.LightGray) }
                 Spacer(modifier = Modifier.weight(1f))
                 Text(text = "Settings", color = purple, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(modifier = Modifier.height(32.dp))
             Text(text = "RAM Allocation", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(8.dp))
-            Text(text = "Current: ${ramAllocation}MB", color = Color.LightGray, fontSize = 14.sp)
+            Text(text = "Current: ${ram}MB", color = Color.LightGray, fontSize = 14.sp)
             Spacer(modifier = Modifier.height(8.dp))
-            Slider(
-                value = ramAllocation.toFloat(),
-                onValueChange = { ramAllocation = it.toInt() },
-                valueRange = 512f..4096f,
-                steps = 7,
-                colors = SliderDefaults.colors(thumbColor = purple, activeTrackColor = purple)
-            )
+            Slider(value = ram.toFloat(), onValueChange = { ram = it.toInt() }, valueRange = 512f..4096f, steps = 7, colors = SliderDefaults.colors(thumbColor = purple, activeTrackColor = purple))
             Spacer(modifier = Modifier.height(32.dp))
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(text = "Use Custom Java Arguments", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text(text = "Advanced users only", color = Color.Gray, fontSize = 12.sp)
                 }
-                Switch(
-                    checked = useCustomArgs,
-                    onCheckedChange = { useCustomArgs = it },
-                    colors = Switc
+                Switch(checked = custom, onCheckedChange = { custom = it }, colors = SwitchDefaults.colors(checkedThumbColor = purple, checkedTrackColor = purple.copy(alpha = 0.5f)))
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            Text(text = "Novara Launcher v1.0\nSettings saved automatically", color = Color.Gray, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+data class McVersion(val name: String, var status: String, var progress: Int = 0, var info: String = "")
