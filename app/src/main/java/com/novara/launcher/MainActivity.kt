@@ -33,11 +33,21 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.*
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.net.HttpURLConnection
 import java.net.URL
 
 fun Context.getPrefs() = getSharedPreferences("novara_prefs", Context.MODE_PRIVATE)
+
+// Helper: download teks dengan timeout biar gak hang selamanya
+fun fetchText(url: String): String {
+    val conn = URL(url).openConnection() as HttpURLConnection
+    conn.connectTimeout = 10000
+    conn.readTimeout = 15000
+    return conn.inputStream.bufferedReader().use { it.readText() }.also { conn.disconnect() }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -146,7 +156,6 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
         )
     }
 
-    // Baca status + info dari storage pas layar dibuka
     LaunchedEffect(Unit) {
         val prefs = context.getPrefs()
         versions.forEach { version ->
@@ -157,15 +166,16 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
         }
     }
 
-    // Fungsi download dengan progress bar real (pakai ukuran file asli)
-    suspend fun downloadWithProgress(url: String, destFile: File, version: McVersion, label: String): Boolean {
+    // Download 1 file dengan progress
+    suspend fun downloadOne(url: String, destFile: File, onProgress: (Int) -> Unit): Boolean {
         return withContext(Dispatchers.IO) {
             try {
-                val connection = URL(url).openConnection()
-                connection.connect()
-                val totalSize = connection.contentLengthLong
+                val conn = URL(url).openConnection() as HttpURLConnection
+                conn.connectTimeout = 10000
+                conn.readTimeout = 20000
+                val totalSize = conn.contentLengthLong
                 var downloadedSize = 0L
-                connection.getInputStream().use { input ->
+                conn.inputStream.use { input ->
                     destFile.outputStream().use { output ->
                         val buffer = ByteArray(8192)
                         var bytesRead: Int
@@ -173,30 +183,28 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
                             output.write(buffer, 0, bytesRead)
                             downloadedSize += bytesRead
                             val percent = if (totalSize > 0) ((downloadedSize * 100) / totalSize).toInt() else 0
-                            withContext(Dispatchers.Main) {
-                                version.progress = percent
-                                version.status = "$label $percent%"
-                            }
+                            onProgress(percent)
                         }
                     }
                 }
+                conn.disconnect()
                 true
             } catch (e: Exception) {
                 e.printStackTrace()
+                destFile.delete() // hapus file setengah jadi biar gak korup
                 false
             }
         }
     }
 
-    // LOGIKA INSTALL BENERAN: metadata -> JAR
+    // LOGIKA INSTALL LENGKAP: metadata -> JAR -> LIBRARIES
     suspend fun realInstall(version: McVersion): Boolean {
         return withContext(Dispatchers.IO) {
             try {
-                // 1. Ambil metadata (manifest + JSON versi)
+                // 1. Metadata
                 withContext(Dispatchers.Main) { version.status = "Fetching metadata..." }
-                val manifestText = URL("https://launchermeta.mojang.com/mc/game/version_manifest.json").readText()
-                val manifestJson = JSONObject(manifestText)
-                val versionsArray = manifestJson.getJSONArray("versions")
+                val manifestJson = JSONObject(fetchText("https://launchermeta.mojang.com/mc/game/version_manifest.json"))
+                val versionsArray: JSONArray = manifestJson.getJSONArray("versions")
                 var versionUrl = ""
                 for (i in 0 until versionsArray.length()) {
                     val obj = versionsArray.getJSONObject(i)
@@ -204,25 +212,60 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
                 }
                 if (versionUrl.isEmpty()) return@withContext false
 
-                val versionJson = JSONObject(URL(versionUrl).readText())
-
-                // 2. Parse info metadata
-                val libCount = versionJson.optJSONArray("libraries")?.length() ?: 0
-                val mainClass = versionJson.optString("mainClass", "?")
+                val versionJson = JSONObject(fetchText(versionUrl))
                 val clientObj = versionJson.getJSONObject("downloads").getJSONObject("client")
                 val jarUrl = clientObj.getString("url")
                 val jarSizeBytes = clientObj.getLong("size")
+                val mainClass = versionJson.optString("mainClass", "?")
 
-                // 3. Download file JAR beneran (dengan progress)
+                // 2. Download JAR client
                 val destJar = File(context.filesDir, "minecraft_${version.name}.jar")
                 if (!destJar.exists()) {
-                    val ok = downloadWithProgress(jarUrl, destJar, version, "JAR")
+                    val ok = downloadOne(jarUrl, destJar) { percent ->
+                        // progress JAR diabaikan di UI, langsung ke status
+                    }
                     if (!ok) return@withContext false
                 }
+                withContext(Dispatchers.Main) {
+                    version.status = "JAR 100%"
+                    version.progress = 100
+                }
 
-                // 4. Simpen hasil
+                // 3. Kumpulin daftar library yang valid
+                val libsArray = versionJson.optJSONArray("libraries")
+                val libEntries = mutableListOf<Pair<String, String>>() // path -> url
+                if (libsArray != null) {
+                    for (i in 0 until libsArray.length()) {
+                        val lib = libsArray.getJSONObject(i)
+                        val artifact = lib.optJSONObject("downloads")?.optJSONObject("artifact") ?: continue
+                        val path = artifact.optString("path", "")
+                        val url = artifact.optString("url", "")
+                        if (path.isNotEmpty() && url.isNotEmpty()) libEntries.add(path to url)
+                    }
+                }
+
+                // 4. Download libraries satu-satu
+                val libsDir = File(context.filesDir, "libraries")
+                val total = libEntries.size
+                var downloaded = 0
+                for ((path, url) in libEntries) {
+                    val outFile = File(libsDir, path)
+                    if (!outFile.exists()) {
+                        outFile.parentFile?.mkdirs()
+                        val ok = downloadOne(url, outFile) { }
+                        if (!ok) return@withContext false
+                    }
+                    downloaded++
+                    val percent = if (total > 0) (downloaded * 100) / total else 100
+                    withContext(Dispatchers.Main) {
+                        version.status = "Libs $downloaded/$total ($percent%)"
+                        version.progress = percent
+                    }
+                }
+
+                // 5. Simpen hasil
                 val jarMB = String.format("%.1f", jarSizeBytes / 1024.0 / 1024.0)
-                val infoText = "JAR: ${jarMB}MB • Libs: $libCount • Main: ${mainClass.substringAfterLast('.')}"
+                val infoText = "JAR: ${jarMB}MB • Libs: $downloaded/$total • Main: ${mainClass.substringAfterLast('.')}"
                 context.getPrefs().edit()
                     .putBoolean("installed_${version.name}", true)
                     .putString("info_${version.name}", infoText)
@@ -250,14 +293,17 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
 
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 itemsIndexed(versions) { index, version ->
+                    val isBusy = version.status.startsWith("JAR") ||
+                                 version.status.startsWith("Libs") ||
+                                 version.status.startsWith("Fetching")
                     val cardColor = when {
                         version.status.startsWith("Installed") -> Color(0xFF2E7D32)
-                        version.status.startsWith("JAR") || version.status.startsWith("Fetching") -> Color(0xFF1565C0)
+                        isBusy -> Color(0xFF1565C0)
                         else -> Color(0xFF1A152E)
                     }
                     val statusText = when {
                         version.status.startsWith("Installed") -> "✅ Installed"
-                        version.status.startsWith("JAR") || version.status.startsWith("Fetching") -> version.status
+                        isBusy -> version.status
                         else -> "Java Edition • Ready to install"
                     }
 
@@ -285,7 +331,7 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
                                 if (version.status.startsWith("Installed") && version.info.isNotEmpty()) {
                                     Text(text = version.info, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
                                 }
-                                if (version.status.startsWith("JAR")) {
+                                if (version.status.startsWith("JAR") || version.status.startsWith("Libs")) {
                                     LinearProgressIndicator(
                                         progress = { version.progress / 100f },
                                         modifier = Modifier.fillMaxWidth().height(4.dp).padding(top = 8.dp),
@@ -376,24 +422,4 @@ fun SettingsScreen(onBackClick: () -> Unit) {
                 Switch(
                     checked = useCustomArgs,
                     onCheckedChange = { useCustomArgs = it },
-                    colors = SwitchDefaults.colors(checkedThumbColor = purple, checkedTrackColor = purple.copy(alpha = 0.5f))
-                )
-            }
-            Spacer(modifier = Modifier.weight(1f))
-            Text(
-                text = "Novara Launcher v1.0\nSettings saved automatically",
-                color = Color.Gray,
-                fontSize = 12.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
-}
-
-data class McVersion(
-    val name: String,
-    var status: String,
-    var progress: Int = 0,
-    var info: String = ""
-)
+                    colors = Switc
