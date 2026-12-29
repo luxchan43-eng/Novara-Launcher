@@ -3,25 +3,31 @@ package com.novara.launcher
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed // <-- IMPORT PENTING INI
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import kotlinx.coroutines.*
 import java.io.File
 import java.net.URL
@@ -36,6 +42,7 @@ class MainActivity : ComponentActivity() {
 object Screens {
     const val HOME = "home"
     const val VERSION_SELECT = "version_select"
+    const val LAUNCHING = "launching/{versionName}" // Route baru
 }
 
 @Composable
@@ -46,7 +53,21 @@ fun NovaraApp() {
             HomeScreen(onPlayClick = { navController.navigate(Screens.VERSION_SELECT) })
         }
         composable(Screens.VERSION_SELECT) {
-            VersionScreen(onBackClick = { navController.popBackStack() })
+            VersionScreen(
+                onBackClick = { navController.popBackStack() },
+                navController = navController // Pass navController
+            )
+        }
+        // Route buat Layar Launching
+        composable(
+            route = Screens.LAUNCHING,
+            arguments = listOf(navArgument("versionName") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val versionName = backStackEntry.arguments?.getString("versionName") ?: "Unknown"
+            LaunchingScreen(
+                versionName = versionName, 
+                onBackClick = { navController.popBackStack() }
+            )
         }
     }
 }
@@ -80,7 +101,7 @@ fun HomeScreen(onPlayClick: () -> Unit) {
 }
 
 @Composable
-fun VersionScreen(onBackClick: () -> Unit) {
+fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
     val background = Color(0xFF100D1C)
     val purple = Color(0xFF9B6DFF)
     val context = LocalContext.current
@@ -137,7 +158,6 @@ fun VersionScreen(onBackClick: () -> Unit) {
             }
             Spacer(modifier = Modifier.height(24.dp))
             
-            // FIX UTAMA DI SINI WAK: itemsIndexed
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 itemsIndexed(versions) { index, version ->
                     val cardColor = when {
@@ -171,6 +191,9 @@ fun VersionScreen(onBackClick: () -> Unit) {
                                         version.status = "Failed ❌"
                                     }
                                 }
+                            } else if (version.status.startsWith("Installed")) {
+                                // NAVIGASI KE LAYAR LAUNCHING
+                                navController.navigate("launching/${version.name}")
                             }
                         },
                         shape = RoundedCornerShape(12.dp),
@@ -184,7 +207,7 @@ fun VersionScreen(onBackClick: () -> Unit) {
                                 Text(text = statusText, color = Color.LightGray, fontSize = 12.sp)
                                 if (version.status.startsWith("Downloading")) {
                                     LinearProgressIndicator(
-                                        progress = version.progress / 100f,
+                                        progress = { version.progress / 100f },
                                         modifier = Modifier.fillMaxWidth().height(4.dp).padding(top = 8.dp),
                                         color = Color.White,
                                         trackColor = Color.White.copy(alpha = 0.3f)
@@ -194,6 +217,101 @@ fun VersionScreen(onBackClick: () -> Unit) {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+// ==========================================
+// LAYAR LAUNCHING BARU (OPSI A)
+// ==========================================
+@Composable
+fun LaunchingScreen(versionName: String, onBackClick: () -> Unit) {
+    val background = Color(0xFF100D1C)
+    val purple = Color(0xFF9B6DFF)
+    
+    // State buat animasi progress bar (0f sampe 1f)
+    var targetProgress by remember { mutableFloatStateOf(0f) }
+    val animatedProgress by animateFloatAsState(
+        targetValue = targetProgress,
+        animationSpec = tween(durationMillis = 3000), // Animasi 3 detik
+        label = "LaunchProgress"
+    )
+
+    // State buat muterin bintang
+    var rotation by remember { mutableFloatStateOf(0f) }
+    val animatedRotation by animateFloatAsState(
+        targetValue = rotation,
+        animationSpec = tween(durationMillis = 3000),
+        label = "StarRotation"
+    )
+
+    // Trigger animasi pas layar muncul
+    LaunchedEffect(Unit) {
+        rotation = 360f // Putar 1 kali penuh
+        targetProgress = 1f // Progress bar jalan ke 100%
+        
+        // Tunggu 3.5 detik, terus balik otomatis (atau bisa diganti toast)
+        delay(3500)
+        onBackClick() 
+    }
+
+    MaterialTheme {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(background)
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            // Bintang Nova Berputar
+            Text(
+                text = "✦",
+                color = purple,
+                fontSize = 80.sp,
+                modifier = Modifier.rotate(animatedRotation)
+            )
+            
+            Spacer(modifier = Modifier.height(32.dp))
+            
+            Text(
+                text = "Launching...",
+                color = Color.White,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold
+            )
+            
+            Spacer(modifier = Modifier.height(8.dp))
+            
+            Text(
+                text = "Minecraft $versionName",
+                color = Color.LightGray,
+                fontSize = 18.sp
+            )
+            
+            Spacer(modifier = Modifier.height(40.dp))
+            
+            // Progress Bar Animasi
+            LinearProgressIndicator(
+                progress = { animatedProgress },
+                modifier = Modifier
+                    .fillMaxWidth(0.8f)
+                    .height(8.dp),
+                color = purple,
+                trackColor = Color.Gray.copy(alpha = 0.2f)
+            )
+            
+            Spacer(modifier = Modifier.height(48.dp))
+            
+            // Tombol Cancel
+            Button(
+                onClick = onBackClick,
+                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                border = BorderStroke(1.dp, Color.Gray),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("Cancel Launch", color = Color.LightGray, fontSize = 14.sp)
             }
         }
     }
