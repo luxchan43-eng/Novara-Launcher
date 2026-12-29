@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -20,17 +21,14 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.*
+import java.io.File
+import java.net.URL
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            NovaraApp()
-        }
+        setContent { NovaraApp() }
     }
 }
 
@@ -42,17 +40,12 @@ object Screens {
 @Composable
 fun NovaraApp() {
     val navController = rememberNavController()
-    
     NavHost(navController = navController, startDestination = Screens.HOME) {
         composable(Screens.HOME) {
-            HomeScreen(onPlayClick = { 
-                navController.navigate(Screens.VERSION_SELECT) 
-            })
+            HomeScreen(onPlayClick = { navController.navigate(Screens.VERSION_SELECT) })
         }
         composable(Screens.VERSION_SELECT) {
-            VersionScreen(onBackClick = { 
-                navController.popBackStack() 
-            })
+            VersionScreen(onBackClick = { navController.popBackStack() })
         }
     }
 }
@@ -61,54 +54,26 @@ fun NovaraApp() {
 fun HomeScreen(onPlayClick: () -> Unit) {
     val background = Color(0xFF100D1C)
     val purple = Color(0xFF9B6DFF)
-
     MaterialTheme {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(background)
-                .padding(24.dp),
+            modifier = Modifier.fillMaxSize().background(background).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text(
-                text = "✦ NOVARA",
-                color = purple,
-                fontSize = 38.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-
+            Text(text = "✦ NOVARA", color = purple, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = "Minecraft Java Launcher",
-                color = Color.LightGray,
-                fontSize = 14.sp
-            )
-
+            Text(text = "Minecraft Java Launcher", color = Color.LightGray, fontSize = 14.sp)
             Spacer(modifier = Modifier.height(40.dp))
-
             Button(
                 onClick = onPlayClick,
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = purple),
                 modifier = Modifier.fillMaxWidth(0.8f)
             ) {
-                Text(
-                    text = "PLAY MINECRAFT",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
-                )
+                Text(text = "PLAY MINECRAFT", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
-
             Spacer(modifier = Modifier.height(20.dp))
-
-            Text(
-                text = "NOVARA LAUNCHER • v1.0",
-                color = Color.Gray,
-                fontSize = 11.sp
-            )
+            Text(text = "NOVARA LAUNCHER • v1.0", color = Color.Gray, fontSize = 11.sp)
         }
     }
 }
@@ -117,8 +82,9 @@ fun HomeScreen(onPlayClick: () -> Unit) {
 fun VersionScreen(onBackClick: () -> Unit) {
     val background = Color(0xFF100D1C)
     val purple = Color(0xFF9B6DFF)
+    val context = LocalContext.current
     
-    data class McVersion(val name: String, var status: String)
+    data class McVersion(val name: String, var status: String, var progress: Int = 0)
 
     val versions = remember { 
         mutableStateListOf(
@@ -130,82 +96,97 @@ fun VersionScreen(onBackClick: () -> Unit) {
         ) 
     }
 
-    MaterialTheme {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(background)
-                .padding(24.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "← Back",
-                    color = Color.LightGray,
-                    fontSize = 16.sp,
-                    modifier = Modifier.clickable { onBackClick() }
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                Text(
-                    text = "Select Version",
-                    color = purple,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
-                )
+    suspend fun downloadFile(url: String, destFile: File, version: McVersion): Boolean {
+        return withContext(Dispatchers.IO) {
+            try {
+                val connection = URL(url).openConnection()
+                connection.connect()
+                val totalSize = connection.contentLengthLong
+                var downloadedSize = 0L
+                
+                connection.getInputStream().use { input ->
+                    destFile.outputStream().use { output ->
+                        val buffer = ByteArray(8192)
+                        var bytesRead: Int
+                        while (input.read(buffer).also { bytesRead = it } != -1) {
+                            output.write(buffer, 0, bytesRead)
+                            downloadedSize += bytesRead
+                            val percent = if (totalSize > 0) ((downloadedSize * 100) / totalSize).toInt() else 0
+                            withContext(Dispatchers.Main) {
+                                version.progress = percent
+                                version.status = "Downloading... $percent%"
+                            }
+                        }
+                    }
+                }
+                true
+            } catch (e: Exception) {
+                e.printStackTrace()
+                false
             }
+        }
+    }
 
+    MaterialTheme {
+        Column(modifier = Modifier.fillMaxSize().background(background).padding(24.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(text = "← Back", color = Color.LightGray, fontSize = 16.sp, modifier = Modifier.clickable { onBackClick() })
+                Spacer(modifier = Modifier.weight(1f))
+                Text(text = "Select Version", color = purple, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            }
             Spacer(modifier = Modifier.height(24.dp))
-
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(versions) { version ->
-                    val cardColor = when(version.status) {
-                        "Installed" -> Color(0xFF2E7D32)
-                        "Downloading..." -> Color(0xFF1565C0)
+                    val cardColor = when {
+                        version.status.startsWith("Installed") -> Color(0xFF2E7D32)
+                        version.status.startsWith("Downloading") -> Color(0xFF1565C0)
                         else -> Color(0xFF1A152E)
                     }
                     
-                    val statusText = when(version.status) {
-                        "Installed" -> "✅ Installed"
-                        "Downloading..." -> "⏳ Downloading..."
+                    val statusText = when {
+                        version.status.startsWith("Installed") -> "✅ Installed"
+                        version.status.startsWith("Downloading") -> version.status
                         else -> "Java Edition • Ready to install"
                     }
 
                     Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { 
-                                if (version.status == "Ready to install") {
-                                    version.status = "Downloading..."
-                                    
-                                    GlobalScope.launch(Dispatchers.Main) {
-                                        delay(2000)
+                        modifier = Modifier.fillMaxWidth().clickable { 
+                            if (version.status == "Ready to install") {
+                                version.status = "Downloading... 0%"
+                                version.progress = 0
+                                GlobalScope.launch(Dispatchers.Main) {
+                                    val destFile = File(context.filesDir, "version_manifest_${version.name}.json")
+                                    val success = downloadFile(
+                                        "https://launchermeta.mojang.com/mc/game/version_manifest.json",
+                                        destFile,
+                                        version
+                                    )
+                                    if (success) {
                                         version.status = "Installed"
+                                        version.progress = 100
+                                    } else {
+                                        version.status = "Failed ❌"
                                     }
                                 }
-                            },
+                            }
+                        },
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.cardColors(containerColor = cardColor)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(text = "⛏️", fontSize = 24.sp)
                             Spacer(modifier = Modifier.width(16.dp))
                             Column {
-                                Text(
-                                    text = "Minecraft ${version.name}",
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp
-                                )
-                                Text(
-                                    text = statusText,
-                                    color = Color.LightGray,
-                                    fontSize = 12.sp
-                                )
+                                Text(text = "Minecraft ${version.name}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text(text = statusText, color = Color.LightGray, fontSize = 12.sp)
+                                if (version.status.startsWith("Downloading")) {
+                                    LinearProgressIndicator(
+                                        progress = version.progress / 100f,
+                                        modifier = Modifier.fillMaxWidth().height(4.dp).padding(top = 8.dp),
+                                        color = Color.White,
+                                        trackColor = Color.White.copy(alpha = 0.3f)
+                                    )
+                                }
                             }
                         }
                     }
