@@ -7,12 +7,14 @@ import androidx.activity.compose.setContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,6 +23,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
@@ -34,7 +37,7 @@ import java.io.File
 import java.net.URL
 
 // ==========================================
-// HELPER SHARED PREFERENCES (GANTI DATASTORE)
+// HELPER SHARED PREFERENCES
 // ==========================================
 fun Context.getPrefs() = getSharedPreferences("novara_prefs", Context.MODE_PRIVATE)
 
@@ -49,6 +52,7 @@ object Screens {
     const val HOME = "home"
     const val VERSION_SELECT = "version_select"
     const val LAUNCHING = "launching/{versionName}"
+    const val SETTINGS = "settings"
 }
 
 @Composable
@@ -56,7 +60,10 @@ fun NovaraApp() {
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = Screens.HOME) {
         composable(Screens.HOME) {
-            HomeScreen(onPlayClick = { navController.navigate(Screens.VERSION_SELECT) })
+            HomeScreen(
+                onPlayClick = { navController.navigate(Screens.VERSION_SELECT) },
+                onSettingsClick = { navController.navigate(Screens.SETTINGS) }
+            )
         }
         composable(Screens.VERSION_SELECT) {
             VersionScreen(
@@ -74,16 +81,20 @@ fun NovaraApp() {
                 onBackClick = { navController.popBackStack() }
             )
         }
+        composable(Screens.SETTINGS) {
+            SettingsScreen(onBackClick = { navController.popBackStack() })
+        }
     }
 }
 
 @Composable
-fun HomeScreen(onPlayClick: () -> Unit) {
+fun HomeScreen(onPlayClick: () -> Unit, onSettingsClick: () -> Unit) {
     val background = Color(0xFF100D1C)
     val purple = Color(0xFF9B6DFF)
-    MaterialTheme {
+    
+    Box(modifier = Modifier.fillMaxSize().background(background)) {
         Column(
-            modifier = Modifier.fillMaxSize().background(background).padding(24.dp),
+            modifier = Modifier.fillMaxSize().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -102,6 +113,18 @@ fun HomeScreen(onPlayClick: () -> Unit) {
             Spacer(modifier = Modifier.height(20.dp))
             Text(text = "NOVARA LAUNCHER • v1.0", color = Color.Gray, fontSize = 11.sp)
         }
+        
+        IconButton(
+            onClick = onSettingsClick,
+            modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Settings,
+                contentDescription = "Settings",
+                tint = Color.LightGray,
+                modifier = Modifier.size(28.dp)
+            )
+        }
     }
 }
 
@@ -111,7 +134,6 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
     val purple = Color(0xFF9B6DFF)
     val context = LocalContext.current
     
-    // State buat nyimpen list versi
     val versions = remember { 
         mutableStateListOf(
             McVersion("1.20.4", "Ready to install"),
@@ -122,7 +144,6 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
         ) 
     }
 
-    // Baca status installed dari SharedPreferences pas layar muncul
     LaunchedEffect(Unit) {
         val prefs = context.getPrefs()
         versions.forEach { version ->
@@ -202,7 +223,6 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
                                     if (success) {
                                         version.status = "Installed"
                                         version.progress = 100
-                                        // SIMPEN KE SHARED PREFERENCES
                                         context.getPrefs().edit().putBoolean("installed_${version.name}", true).apply()
                                     } else {
                                         version.status = "Failed ❌"
@@ -320,5 +340,80 @@ fun LaunchingScreen(versionName: String, onBackClick: () -> Unit) {
     }
 }
 
-// Data class sederhana (gak perlu property isInstalled lagi)
+@Composable
+fun SettingsScreen(onBackClick: () -> Unit) {
+    val background = Color(0xFF100D1C)
+    val purple = Color(0xFF9B6DFF)
+    val context = LocalContext.current
+    
+    var ramAllocation by remember { mutableIntStateOf(context.getPrefs().getInt("ram_mb", 1024)) }
+    var useCustomArgs by remember { mutableStateOf(context.getPrefs().getBoolean("custom_args", false)) }
+    
+    LaunchedEffect(ramAllocation) {
+        context.getPrefs().edit().putInt("ram_mb", ramAllocation).apply()
+    }
+    LaunchedEffect(useCustomArgs) {
+        context.getPrefs().edit().putBoolean("custom_args", useCustomArgs).apply()
+    }
+
+    MaterialTheme {
+        Column(
+            modifier = Modifier.fillMaxSize().background(background).padding(24.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBackClick) {
+                    Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.LightGray)
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                Text(text = "Settings", color = purple, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            }
+            
+            Spacer(modifier = Modifier.height(32.dp))
+            
+            Text(text = "RAM Allocation", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(text = "Current: ${ramAllocation}MB", color = Color.LightGray, fontSize = 14.sp)
+            Spacer(modifier = Modifier.height(8.dp))
+            
+            Slider(
+                value = ramAllocation.toFloat(),
+                onValueChange = { ramAllocation = it.toInt() },
+                valueRange = 512f..4096f,
+                steps = 7,
+                colors = SliderDefaults.colors(thumbColor = purple, activeTrackColor = purple)
+            )
+            
+            Spacer(modifier = Modifier.height(32.dp))
+            
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = "Use Custom Java Arguments", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(text = "Advanced users only", color = Color.Gray, fontSize = 12.sp)
+                }
+                Switch(
+                    checked = useCustomArgs,
+                    onCheckedChange = { useCustomArgs = it },
+                    colors = SwitchDefaults.colors(checkedThumbColor = purple, checkedTrackColor = purple.copy(alpha = 0.5f))
+                )
+            }
+            
+            Spacer(modifier = Modifier.weight(1f))
+            
+            Text(
+                text = "Novara Launcher v1.0\nSettings saved automatically",
+                color = Color.Gray,
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
 data class McVersion(val name: String, var status: String, var progress: Int = 0)
