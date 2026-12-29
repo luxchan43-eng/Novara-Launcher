@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
 object Screens {
     const val HOME = "home"
     const val VERSION_SELECT = "version_select"
-    const val LAUNCHING = "launching/{versionName}" // Route baru
+    const val LAUNCHING = "launching/{versionName}"
 }
 
 @Composable
@@ -55,10 +55,9 @@ fun NovaraApp() {
         composable(Screens.VERSION_SELECT) {
             VersionScreen(
                 onBackClick = { navController.popBackStack() },
-                navController = navController // Pass navController
+                navController = navController
             )
         }
-        // Route buat Layar Launching
         composable(
             route = Screens.LAUNCHING,
             arguments = listOf(navArgument("versionName") { type = NavType.StringType })
@@ -192,7 +191,6 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
                                     }
                                 }
                             } else if (version.status.startsWith("Installed")) {
-                                // NAVIGASI KE LAYAR LAUNCHING
                                 navController.navigate("launching/${version.name}")
                             }
                         },
@@ -222,23 +220,18 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
     }
 }
 
-// ==========================================
-// LAYAR LAUNCHING BARU (OPSI A)
-// ==========================================
 @Composable
 fun LaunchingScreen(versionName: String, onBackClick: () -> Unit) {
     val background = Color(0xFF100D1C)
     val purple = Color(0xFF9B6DFF)
     
-    // State buat animasi progress bar (0f sampe 1f)
     var targetProgress by remember { mutableFloatStateOf(0f) }
     val animatedProgress by animateFloatAsState(
         targetValue = targetProgress,
-        animationSpec = tween(durationMillis = 3000), // Animasi 3 detik
+        animationSpec = tween(durationMillis = 3000),
         label = "LaunchProgress"
     )
 
-    // State buat muterin bintang
     var rotation by remember { mutableFloatStateOf(0f) }
     val animatedRotation by animateFloatAsState(
         targetValue = rotation,
@@ -246,12 +239,9 @@ fun LaunchingScreen(versionName: String, onBackClick: () -> Unit) {
         label = "StarRotation"
     )
 
-    // Trigger animasi pas layar muncul
     LaunchedEffect(Unit) {
-        rotation = 360f // Putar 1 kali penuh
-        targetProgress = 1f // Progress bar jalan ke 100%
-        
-        // Tunggu 3.5 detik, terus balik otomatis (atau bisa diganti toast)
+        rotation = 360f
+        targetProgress = 1f
         delay(3500)
         onBackClick() 
     }
@@ -265,7 +255,6 @@ fun LaunchingScreen(versionName: String, onBackClick: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // Bintang Nova Berputar
             Text(
                 text = "✦",
                 color = purple,
@@ -292,7 +281,6 @@ fun LaunchingScreen(versionName: String, onBackClick: () -> Unit) {
             
             Spacer(modifier = Modifier.height(40.dp))
             
-            // Progress Bar Animasi
             LinearProgressIndicator(
                 progress = { animatedProgress },
                 modifier = Modifier
@@ -304,7 +292,6 @@ fun LaunchingScreen(versionName: String, onBackClick: () -> Unit) {
             
             Spacer(modifier = Modifier.height(48.dp))
             
-            // Tombol Cancel
             Button(
                 onClick = onBackClick,
                 colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
