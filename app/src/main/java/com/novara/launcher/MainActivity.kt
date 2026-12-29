@@ -168,7 +168,7 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
                     Card(modifier = Modifier.fillMaxWidth().clickable {
                         if (version.status == "Ready to install") { version.progress = 0; GlobalScope.launch(Dispatchers.Main) { version.status = if (realInstall(version)) "Installed" else "Failed ❌" } }
                         else if (version.status.startsWith("Installed")) navController.navigate("launching/${version.name}")
-                    }, shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerContainer = cc)) {
+                    }, shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = cc)) {
                         Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(text = "⛏️", fontSize = 24.sp); Spacer(modifier = Modifier.width(16.dp))
                             Column {
