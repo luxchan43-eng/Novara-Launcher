@@ -134,13 +134,25 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
     val purple = Color(0xFF9B6DFF)
     val context = LocalContext.current
     
+    // LIST VERSI LENGKAP (OPSI 3)
     val versions = remember { 
         mutableStateListOf(
+            // Versi Terbaru & Populer
+            McVersion("1.21.4", "Ready to install"),
+            McVersion("1.21.1", "Ready to install"),
             McVersion("1.20.4", "Ready to install"),
             McVersion("1.20.1", "Ready to install"),
+            
+            // Versi Stabil Favorit Modder
             McVersion("1.19.4", "Ready to install"),
+            McVersion("1.19.2", "Ready to install"),
             McVersion("1.18.2", "Ready to install"),
-            McVersion("1.16.5", "Ready to install")
+            McVersion("1.16.5", "Ready to install"),
+            
+            // Versi Legendaris / Old School
+            McVersion("1.12.2", "Ready to install"),
+            McVersion("1.8.9", "Ready to install"),
+            McVersion("1.7.10", "Ready to install")
         ) 
     }
 
