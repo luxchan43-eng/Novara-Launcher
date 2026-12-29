@@ -1,5 +1,6 @@
 package com.novara.launcher
-import androidx.compose.foundation.BorderStroke
+
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -31,6 +32,11 @@ import androidx.navigation.navArgument
 import kotlinx.coroutines.*
 import java.io.File
 import java.net.URL
+
+// ==========================================
+// HELPER SHARED PREFERENCES (GANTI DATASTORE)
+// ==========================================
+fun Context.getPrefs() = getSharedPreferences("novara_prefs", Context.MODE_PRIVATE)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -105,8 +111,7 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
     val purple = Color(0xFF9B6DFF)
     val context = LocalContext.current
     
-    data class McVersion(val name: String, var status: String, var progress: Int = 0)
-
+    // State buat nyimpen list versi
     val versions = remember { 
         mutableStateListOf(
             McVersion("1.20.4", "Ready to install"),
@@ -115,6 +120,17 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
             McVersion("1.18.2", "Ready to install"),
             McVersion("1.16.5", "Ready to install")
         ) 
+    }
+
+    // Baca status installed dari SharedPreferences pas layar muncul
+    LaunchedEffect(Unit) {
+        val prefs = context.getPrefs()
+        versions.forEach { version ->
+            val isInstalled = prefs.getBoolean("installed_${version.name}", false)
+            if (isInstalled) {
+                version.status = "Installed"
+            }
+        }
     }
 
     suspend fun downloadFile(url: String, destFile: File, version: McVersion): Boolean {
@@ -186,6 +202,8 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
                                     if (success) {
                                         version.status = "Installed"
                                         version.progress = 100
+                                        // SIMPEN KE SHARED PREFERENCES
+                                        context.getPrefs().edit().putBoolean("installed_${version.name}", true).apply()
                                     } else {
                                         version.status = "Failed ❌"
                                     }
@@ -292,10 +310,8 @@ fun LaunchingScreen(versionName: String, onBackClick: () -> Unit) {
             
             Spacer(modifier = Modifier.height(48.dp))
             
-            Button(
+            OutlinedButton(
                 onClick = onBackClick,
-                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-                border = BorderStroke(1.dp, Color.Gray),
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Text("Cancel Launch", color = Color.LightGray, fontSize = 14.sp)
@@ -303,3 +319,6 @@ fun LaunchingScreen(versionName: String, onBackClick: () -> Unit) {
         }
     }
 }
+
+// Data class sederhana (gak perlu property isInstalled lagi)
+data class McVersion(val name: String, var status: String, var progress: Int = 0)
