@@ -1,7 +1,7 @@
-
 package com.novara.launcher
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -19,7 +20,6 @@ import androidx.compose.ui.unit.sp
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         setContent {
             NovaraApp()
         }
@@ -30,6 +30,7 @@ class MainActivity : ComponentActivity() {
 fun NovaraApp() {
     val background = Color(0xFF100D1C)
     val purple = Color(0xFF9B6DFF)
+    val context = LocalContext.current // <-- Tambahin ini buat akses Context (buat Toast)
 
     MaterialTheme {
         Column(
@@ -58,7 +59,10 @@ fun NovaraApp() {
             Spacer(modifier = Modifier.height(40.dp))
 
             Button(
-                onClick = {},
+                onClick = {
+                    // <-- ISI AKSI DI SINI
+                    Toast.makeText(context, "Tombol Play diklik! Fitur ini belum tersedia.", Toast.LENGTH_SHORT).show()
+                },
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = purple
