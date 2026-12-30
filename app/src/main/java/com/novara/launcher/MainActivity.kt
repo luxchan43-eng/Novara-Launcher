@@ -36,6 +36,13 @@ import org.json.JSONObject
 import java.io.File
 import java.net.URL
 
+fun Context.getPrefs() = getSharedPreferences("novara_prefs", Context.MODE_PRIVATE)
+fun fetchText(url: String): String {
+    val c = URL(url).openConnection() as java.net.HttpURLConnection
+    c.connectTimeout = 10000; c.readTimeout = 15000
+    return c.inputStream.bufferedReader().use { it.readText() }.also { c.disconnect() }
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(s: Bundle?) { super.onCreate(s); setContent { NovaraApp() } }
 }
@@ -280,67 +287,7 @@ fun ModsScreen(onBackClick: () -> Unit) {
                     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1A152E))) {
                         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(text = file.nameWithoutExtension.removeSuffix(".disabled"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                Text(text = "${file.length() / 1024} KB", color = Color.Gray, fontSize = 10.sp)
-                            }
-                            Switch(checked = enabled, onCheckedChan
-                            @Composable
-fun SettingsScreen(onBackClick: () -> Unit) {
-    val bg = Color(0xFF100D1C); val purple = Color(0xFF9B6DFF); val context = LocalContext.current
-    var ram by remember { mutableIntStateOf(context.getPrefs().getInt("ram_mb", 1024)) }
-    var custom by remember { mutableStateOf(context.getPrefs().getBoolean("custom_args", false)) }
-    var maxFps by remember { mutableIntStateOf(context.getPrefs().getInt("max_fps", 60)) }
-    var resScale by remember { mutableIntStateOf(context.getPrefs().getInt("res_scale", 100)) }
-    var renderer by remember { mutableStateOf(context.getPrefs().getString("renderer", "Default") ?: "Default") }
-    LaunchedEffect(ram) { context.getPrefs().edit().putInt("ram_mb", ram).apply() }
-    LaunchedEffect(custom) { context.getPrefs().edit().putBoolean("custom_args", custom).apply() }
-    LaunchedEffect(maxFps) { context.getPrefs().edit().putInt("max_fps", maxFps).apply() }
-    LaunchedEffect(resScale) { context.getPrefs().edit().putInt("res_scale", resScale).apply() }
-    LaunchedEffect(renderer) { context.getPrefs().edit().putString("renderer", renderer).apply() }
-    val renderers = listOf("Default", "VirGL", "Zink")
-    MaterialTheme { Column(modifier = Modifier.fillMaxSize().background(bg).padding(24.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { IconButton(onClick = onBackClick) { Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.LightGray) }; Spacer(modifier = Modifier.weight(1f)); Text(text = "Settings", color = purple, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-        Spacer(modifier = Modifier.height(32.dp))
-        Text(text = "RAM Allocation", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold); Spacer(modifier = Modifier.height(8.dp)); Text(text = "Current: ${ram}MB", color = Color.LightGray, fontSize = 14.sp); Spacer(modifier = Modifier.height(8.dp))
-        Slider(value = ram.toFloat(), onValueChange = { ram = it.toInt() }, valueRange = 512f..4096f, steps = 7, colors = SliderDefaults.colors(thumbColor = purple, activeTrackColor = purple))
-        Spacer(modifier = Modifier.height(24.dp))
-        Text(text = "Advanced Graphics", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold); Spacer(modifier = Modifier.height(16.dp))
-        Text(text = "Max FPS: $maxFps", color = Color.LightGray, fontSize = 14.sp); Spacer(modifier = Modifier.height(8.dp))
-        Slider(value = maxFps.toFloat(), onValueChange = { maxFps = it.toInt() }, valueRange = 30f..120f, steps = 17, colors = SliderDefaults.colors(thumbColor = purple, activeTrackColor = purple))
-        Spacer(modifier = Modifier.height(24.dp))
-        Text(text = "Resolution Scale: ${resScale}%", color = Color.LightGray, fontSize = 14.sp); Spacer(modifier = Modifier.height(8.dp))
-        Slider(value = resScale.toFloat(), onValueChange = { resScale = it.toInt() }, valueRange = 50f..100f, steps = 9, colors = SliderDefaults.colors(thumbColor = purple, activeTrackColor = purple))
-        Spacer(modifier = Modifier.height(24.dp))
-        Text(text = "Graphics Renderer", color = Color.LightGray, fontSize = 14.sp); Spacer(modifier = Modifier.height(8.dp))
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) { renderers.forEachIndexed { index, label -> SegmentedButton(selected = renderer == label, onClick = { renderer = label }, shape = SegmentedButtonDefaults.itemShape(index = index, count = renderers.size), colors = SegmentedButtonDefaults.colors(activeContainerColor = purple.copy(alpha = 0.3f))) { Text(label, color = if (renderer == label) Color.White else Color.Gray, fontSize = 12.sp) } } }
-        Spacer(modifier = Modifier.height(32.dp))
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Column(modifier = Modifier.weight(1f)) { Text(text = "Use Custom Java Arguments", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold); Text(text = "Advanced users only", color = Color.Gray, fontSize = 12.sp) }; Switch(checked = custom, onCheckedChange = { custom = it }, colors = SwitchDefaults.colors(checkedThumbColor = purple, checkedTrackColor = purple.copy(alpha = 0.5f))) }
-        Spacer(modifier = Modifier.weight(1f))
-        Text(text = "Novara Launcher v1.3\nSettings saved automatically", color = Color.Gray, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-    } }
-}
-
-@Composable
-fun ModsScreen(onBackClick: () -> Unit) {
-    val bg = Color(0xFF100D1C); val purple = Color(0xFF9B6DFF); val context = LocalContext.current
-    val modsDir = File(context.filesDir, "mods").apply { mkdirs() }
-    var refresh by remember { mutableIntStateOf(0) }
-    val mods = remember(refresh) { modsDir.listFiles()?.filter { it.name.endsWith(".jar") || it.name.endsWith(".jar.disabled") }?.sortedBy { it.name } ?: emptyList() }
-    MaterialTheme { Column(modifier = Modifier.fillMaxSize().background(bg).padding(24.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(text = "← Back", color = Color.LightGray, fontSize = 16.sp, modifier = Modifier.clickable { onBackClick() }); Spacer(modifier = Modifier.weight(1f)); Text(text = "Mods Manager", color = purple, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(text = "Drop .jar files into the 'mods' folder via ZArchiver.", color = Color.Gray, fontSize = 12.sp)
-        Spacer(modifier = Modifier.height(16.dp))
-        if (mods.isEmpty()) {
-            Text(text = "No mods installed.", color = Color.Gray, fontSize = 14.sp)
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                mods.forEach { file ->
-                    val enabled = file.name.endsWith(".jar") && !file.name.endsWith(".disabled")
-                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1A152E))) {
-                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(text = file.nameWithoutExtension.removeSuffix(".disabled"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text(text =file.nameWithoutExtension.removeSuffix(".disabled"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 Text(text = "${file.length() / 1024} KB", color = Color.Gray, fontSize = 10.sp)
                             }
                             Switch(checked = enabled, onCheckedChange = { val newName = if (enabled) file.name + ".disabled" else file.name.removeSuffix(".disabled"); file.renameTo(File(file.parentFile, newName)); refresh++ }, colors = SwitchDefaults.colors(checkedThumbColor = purple, checkedTrackColor = purple.copy(alpha = 0.5f)))
