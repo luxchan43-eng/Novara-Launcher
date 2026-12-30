@@ -1,15 +1,12 @@
 package com.novara.launcher
 
 import android.content.Context
-import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.zip.ZipFile
-
-fun Context.getPrefs() = getSharedPreferences("novara_prefs", Context.MODE_PRIVATE)
 
 suspend fun downloadOne(url: String, dest: File): Boolean = withContext(Dispatchers.IO) { 
     try { 
