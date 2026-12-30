@@ -56,25 +56,28 @@ object Screens {
     const val LAUNCHING = "launching/{versionName}"
     const val SETTINGS = "settings"
     const val MODS = "mods"
+    const val PROFILES = "profiles"
 }
 
 @Composable
 fun NovaraApp() {
     val nc = rememberNavController()
     NavHost(navController = nc, startDestination = Screens.HOME) {
-        composable(Screens.HOME) { HomeScreen(onPlayClick = { nc.navigate(Screens.VERSION_SELECT) }, onSettingsClick = { nc.navigate(Screens.SETTINGS) }, onModsClick = { nc.navigate(Screens.MODS) }) }
+        composable(Screens.HOME) { HomeScreen(onPlayClick = { nc.navigate(Screens.PROFILES) }, onSettingsClick = { nc.navigate(Screens.SETTINGS) }, onModsClick = { nc.navigate(Screens.MODS) }) }
         composable(Screens.VERSION_SELECT) { VersionScreen(onBackClick = { nc.popBackStack() }, navController = nc) }
         composable(route = Screens.LAUNCHING, arguments = listOf(navArgument("versionName") { type = NavType.StringType })) { LaunchingScreen(versionName = it.arguments?.getString("versionName") ?: "Unknown", onBackClick = { nc.popBackStack() }) }
         composable(Screens.SETTINGS) { SettingsScreen(onBackClick = { nc.popBackStack() }) }
         composable(Screens.MODS) { ModsScreen(onBackClick = { nc.popBackStack() }) }
+        composable(Screens.PROFILES) { ProfilesScreen(onBackClick = { nc.popBackStack() }) }
     }
 }
 
 @Composable
-fun HomeScreen(onPlayClick: () -> Unit, onSettingsClick: () -> Unit, onModsClick: () -> Unit) {
+fun HomeScreen(onPlayClick: () -> Unit, onSettingsClick: () -> Unit, onModsClick: () -> Unit, onProfilesClick: () -> Unit)
     val bg = Color(0xFF100D1C); val purple = Color(0xFF9B6DFF)
     Box(modifier = Modifier.fillMaxSize().background(bg)) {
         Text(text = "🧩", fontSize = 26.sp, modifier = Modifier.align(Alignment.TopStart).padding(16.dp).clickable { onModsClick() })
+        Text(text = "📁", fontSize = 26.sp, modifier = Modifier.align(Alignment.TopStart).padding(start = 50.dp, top = 16.dp).clickable { onProfilesClick() })
         Column(modifier = Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text(text = "✦ NOVARA", color = purple, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(modifier = Modifier.height(8.dp))
