@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -54,23 +55,26 @@ object Screens {
     const val VERSION_SELECT = "version_select"
     const val LAUNCHING = "launching/{versionName}"
     const val SETTINGS = "settings"
+    const val MODS = "mods"
 }
 
 @Composable
 fun NovaraApp() {
     val nc = rememberNavController()
     NavHost(navController = nc, startDestination = Screens.HOME) {
-        composable(Screens.HOME) { HomeScreen(onPlayClick = { nc.navigate(Screens.VERSION_SELECT) }, onSettingsClick = { nc.navigate(Screens.SETTINGS) }) }
+        composable(Screens.HOME) { HomeScreen(onPlayClick = { nc.navigate(Screens.VERSION_SELECT) }, onSettingsClick = { nc.navigate(Screens.SETTINGS) }, onModsClick = { nc.navigate(Screens.MODS) }) }
         composable(Screens.VERSION_SELECT) { VersionScreen(onBackClick = { nc.popBackStack() }, navController = nc) }
         composable(route = Screens.LAUNCHING, arguments = listOf(navArgument("versionName") { type = NavType.StringType })) { LaunchingScreen(versionName = it.arguments?.getString("versionName") ?: "Unknown", onBackClick = { nc.popBackStack() }) }
         composable(Screens.SETTINGS) { SettingsScreen(onBackClick = { nc.popBackStack() }) }
+        composable(Screens.MODS) { ModsScreen(onBackClick = { nc.popBackStack() }) }
     }
 }
 
 @Composable
-fun HomeScreen(onPlayClick: () -> Unit, onSettingsClick: () -> Unit) {
+fun HomeScreen(onPlayClick: () -> Unit, onSettingsClick: () -> Unit, onModsClick: () -> Unit) {
     val bg = Color(0xFF100D1C); val purple = Color(0xFF9B6DFF)
     Box(modifier = Modifier.fillMaxSize().background(bg)) {
+        Text(text = "🧩", fontSize = 26.sp, modifier = Modifier.align(Alignment.TopStart).padding(16.dp).clickable { onModsClick() })
         Column(modifier = Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text(text = "✦ NOVARA", color = purple, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(modifier = Modifier.height(8.dp))
@@ -78,7 +82,7 @@ fun HomeScreen(onPlayClick: () -> Unit, onSettingsClick: () -> Unit) {
             Spacer(modifier = Modifier.height(40.dp))
             Button(onClick = onPlayClick, shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = purple), modifier = Modifier.fillMaxWidth(0.8f)) { Text(text = "PLAY MINECRAFT", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
             Spacer(modifier = Modifier.height(20.dp))
-            Text(text = "NOVARA LAUNCHER • v1.1", color = Color.Gray, fontSize = 11.sp)
+            Text(text = "NOVARA LAUNCHER • v1.2", color = Color.Gray, fontSize = 11.sp)
         }
         IconButton(onClick = onSettingsClick, modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)) { Icon(imageVector = Icons.Default.Settings, contentDescription = "Settings", tint = Color.LightGray, modifier = Modifier.size(28.dp)) }
     }
@@ -106,83 +110,64 @@ fun LaunchingScreen(versionName: String, onBackClick: () -> Unit) {
 
 @Composable
 fun SettingsScreen(onBackClick: () -> Unit) {
-    val bg = Color(0xFF100D1C)
-    val purple = Color(0xFF9B6DFF)
-    val context = LocalContext.current
-
+    val bg = Color(0xFF100D1C); val purple = Color(0xFF9B6DFF); val context = LocalContext.current
     var ram by remember { mutableIntStateOf(context.getPrefs().getInt("ram_mb", 1024)) }
     var custom by remember { mutableStateOf(context.getPrefs().getBoolean("custom_args", false)) }
     var maxFps by remember { mutableIntStateOf(context.getPrefs().getInt("max_fps", 60)) }
     var resScale by remember { mutableIntStateOf(context.getPrefs().getInt("res_scale", 100)) }
     var renderer by remember { mutableStateOf(context.getPrefs().getString("renderer", "Default") ?: "Default") }
-
     LaunchedEffect(ram) { context.getPrefs().edit().putInt("ram_mb", ram).apply() }
     LaunchedEffect(custom) { context.getPrefs().edit().putBoolean("custom_args", custom).apply() }
     LaunchedEffect(maxFps) { context.getPrefs().edit().putInt("max_fps", maxFps).apply() }
     LaunchedEffect(resScale) { context.getPrefs().edit().putInt("res_scale", resScale).apply() }
     LaunchedEffect(renderer) { context.getPrefs().edit().putString("renderer", renderer).apply() }
-
     val renderers = listOf("Default", "VirGL", "Zink")
+    MaterialTheme { Column(modifier = Modifier.fillMaxSize().background(bg).padding(24.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { IconButton(onClick = onBackClick) { Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.LightGray) }; Spacer(modifier = Modifier.weight(1f)); Text(text = "Settings", color = purple, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+        Spacer(modifier = Modifier.height(32.dp))
+        Text(text = "RAM Allocation", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold); Spacer(modifier = Modifier.height(8.dp)); Text(text = "Current: ${ram}MB", color = Color.LightGray, fontSize = 14.sp); Spacer(modifier = Modifier.height(8.dp))
+        Slider(value = ram.toFloat(), onValueChange = { ram = it.toInt() }, valueRange = 512f..4096f, steps = 7, colors = SliderDefaults.colors(thumbColor = purple, activeTrackColor = purple))
+        Spacer(modifier = Modifier.height(24.dp))
+        Text(text = "Advanced Graphics", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold); Spacer(modifier = Modifier.height(16.dp))
+        Text(text = "Max FPS: $maxFps", color = Color.LightGray, fontSize = 14.sp); Spacer(modifier = Modifier.height(8.dp))
+        Slider(value = maxFps.toFloat(), onValueChange = { maxFps = it.toInt() }, valueRange = 30f..120f, steps = 17, colors = SliderDefaults.colors(thumbColor = purple, activeTrackColor = purple))
+        Spacer(modifier = Modifier.height(24.dp))
+        Text(text = "Resolution Scale: ${resScale}%", color = Color.LightGray, fontSize = 14.sp); Spacer(modifier = Modifier.height(8.dp))
+        Slider(value = resScale.toFloat(), onValueChange = { resScale = it.toInt() }, valueRange = 50f..100f, steps = 9, colors = SliderDefaults.colors(thumbColor = purple, activeTrackColor = purple))
+        Spacer(modifier = Modifier.height(24.dp))
+        Text(text = "Graphics Renderer", color = Color.LightGray, fontSize = 14.sp); Spacer(modifier = Modifier.height(8.dp))
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) { renderers.forEachIndexed { index, label -> SegmentedButton(selected = renderer == label, onClick = { renderer = label }, shape = SegmentedButtonDefaults.itemShape(index = index, count = renderers.size), colors = SegmentedButtonDefaults.colors(activeContainerColor = purple.copy(alpha = 0.3f))) { Text(label, color = if (renderer == label) Color.White else Color.Gray, fontSize = 12.sp) } } }
+        Spacer(modifier = Modifier.height(32.dp))
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Column(modifier = Modifier.weight(1f)) { Text(text = "Use Custom Java Arguments", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold); Text(text = "Advanced users only", color = Color.Gray, fontSize = 12.sp) }; Switch(checked = custom, onCheckedChange = { custom = it }, colors = SwitchDefaults.colors(checkedThumbColor = purple, checkedTrackColor = purple.copy(alpha = 0.5f))) }
+        Spacer(modifier = Modifier.weight(1f))
+        Text(text = "Novara Launcher v1.2\nSettings saved automatically", color = Color.Gray, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    } }
+}
 
-    MaterialTheme {
-        Column(modifier = Modifier.fillMaxSize().background(bg).padding(24.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBackClick) {
-                    Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.LightGray)
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                Text(text = "Settings", color = purple, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            }
-            Spacer(modifier = Modifier.height(32.dp))
-
-            Text(text = "RAM Allocation", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(text = "Current: ${ram}MB", color = Color.LightGray, fontSize = 14.sp)
-            Spacer(modifier = Modifier.height(8.dp))
-            Slider(value = ram.toFloat(), onValueChange = { ram = it.toInt() }, valueRange = 512f..4096f, steps = 7, colors = SliderDefaults.colors(thumbColor = purple, activeTrackColor = purple))
-
-            Spacer(modifier = Modifier.height(24.dp))
-            Text(text = "Advanced Graphics", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text(text = "Max FPS: $maxFps", color = Color.LightGray, fontSize = 14.sp)
-            Spacer(modifier = Modifier.height(8.dp))
-            Slider(value = maxFps.toFloat(), onValueChange = { maxFps = it.toInt() }, valueRange = 30f..120f, steps = 17, colors = SliderDefaults.colors(thumbColor = purple, activeTrackColor = purple))
-
-            Spacer(modifier = Modifier.height(24.dp))
-            Text(text = "Resolution Scale: ${resScale}%", color = Color.LightGray, fontSize = 14.sp)
-            Spacer(modifier = Modifier.height(8.dp))
-            Slider(value = resScale.toFloat(), onValueChange = { resScale = it.toInt() }, valueRange = 50f..100f, steps = 9, colors = SliderDefaults.colors(thumbColor = purple, activeTrackColor = purple))
-
-            Spacer(modifier = Modifier.height(24.dp))
-            Text(text = "Graphics Renderer", color = Color.LightGray, fontSize = 14.sp)
-            Spacer(modifier = Modifier.height(8.dp))
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                renderers.forEachIndexed { index, label ->
-                    SegmentedButton(
-                        selected = renderer == label,
-                        onClick = { renderer = label },
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = renderers.size),
-                        colors = SegmentedButtonDefaults.colors(activeContainerColor = purple.copy(alpha = 0.3f))
-                    ) {
-                        Text(label, color = if (renderer == label) Color.White else Color.Gray, fontSize = 12.sp)
-                    }
+@Composable
+fun ModsScreen(onBackClick: () -> Unit) {
+    val bg = Color(0xFF100D1C); val purple = Color(0xFF9B6DFF); val context = LocalContext.current
+    val modsDir = File(context.filesDir, "mods").apply { mkdirs() }
+    var refresh by remember { mutableIntStateOf(0) }
+    val mods = remember(refresh) { modsDir.listFiles()?.filter { it.name.endsWith(".jar") || it.name.endsWith(".jar.disabled") }?.sortedBy { it.name } ?: emptyList() }
+    MaterialTheme { Column(modifier = Modifier.fillMaxSize().background(bg).padding(24.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(text = "← Back", color = Color.LightGray, fontSize = 16.sp, modifier = Modifier.clickable { onBackClick() }); Spacer(modifier = Modifier.weight(1f)); Text(text = "Mods Manager", color = purple, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(text = "Drop .jar files into the 'mods' folder via ZArchiver.", color = Color.Gray, fontSize = 12.sp)
+        Spacer(modifier = Modifier.height(16.dp))
+        if (mods.isEmpty()) Text(text = "No mods installed.", color = Color.Gray, fontSize = 14.sp)
+        else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) { items(mods) { file ->
+            val enabled = file.name.endsWith(".jar") && !file.name.endsWith(".disabled")
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1A152E))) {
+                Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) { Text(text = file.nameWithoutExtension.removeSuffix(".disabled"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp); Text(text = "${file.length() / 1024} KB", color = Color.Gray, fontSize = 10.sp) }
+                    Switch(checked = enabled, onCheckedChange = { val newName = if (enabled) file.name + ".disabled" else file.name.removeSuffix(".disabled"); file.renameTo(File(file.parentFile, newName)); refresh++ }, colors = SwitchDefaults.colors(checkedThumbColor = purple, checkedTrackColor = purple.copy(alpha = 0.5f)))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = "🗑", fontSize = 18.sp, modifier = Modifier.clickable { file.delete(); refresh++ })
                 }
             }
-
-            Spacer(modifier = Modifier.height(32.dp))
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(text = "Use Custom Java Arguments", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text(text = "Advanced users only", color = Color.Gray, fontSize = 12.sp)
-                }
-                Switch(checked = custom, onCheckedChange = { custom = it }, colors = SwitchDefaults.colors(checkedThumbColor = purple, checkedTrackColor = purple.copy(alpha = 0.5f)))
-            }
-
-            Spacer(modifier = Modifier.weight(1f))
-            Text(text = "Novara Launcher v1.1\nSettings saved automatically", color = Color.Gray, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        }
-    }
+        } }
+    } }
 }
 
 data class McVersion(val name: String, var status: String, var progress: Int = 0, var info: String = "")
