@@ -10,7 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -63,9 +62,18 @@ object Screens {
 fun NovaraApp() {
     val nc = rememberNavController()
     NavHost(navController = nc, startDestination = Screens.HOME) {
-        composable(Screens.HOME) { HomeScreen(onPlayClick = { nc.navigate(Screens.PROFILES) }, onSettingsClick = { nc.navigate(Screens.SETTINGS) }, onModsClick = { nc.navigate(Screens.MODS) }) }
+        composable(Screens.HOME) { 
+            HomeScreen(
+                onPlayClick = { nc.navigate(Screens.VERSION_SELECT) }, 
+                onSettingsClick = { nc.navigate(Screens.SETTINGS) }, 
+                onModsClick = { nc.navigate(Screens.MODS) },
+                onProfilesClick = { nc.navigate(Screens.PROFILES) }
+            ) 
+        }
         composable(Screens.VERSION_SELECT) { VersionScreen(onBackClick = { nc.popBackStack() }, navController = nc) }
-        composable(route = Screens.LAUNCHING, arguments = listOf(navArgument("versionName") { type = NavType.StringType })) { LaunchingScreen(versionName = it.arguments?.getString("versionName") ?: "Unknown", onBackClick = { nc.popBackStack() }) }
+        composable(route = Screens.LAUNCHING, arguments = listOf(navArgument("versionName") { type = NavType.StringType })) { 
+            LaunchingScreen(versionName = it.arguments?.getString("versionName") ?: "Unknown", onBackClick = { nc.popBackStack() }) 
+        }
         composable(Screens.SETTINGS) { SettingsScreen(onBackClick = { nc.popBackStack() }) }
         composable(Screens.MODS) { ModsScreen(onBackClick = { nc.popBackStack() }) }
         composable(Screens.PROFILES) { ProfilesScreen(onBackClick = { nc.popBackStack() }) }
@@ -73,21 +81,28 @@ fun NovaraApp() {
 }
 
 @Composable
-fun HomeScreen(onPlayClick: () -> Unit, onSettingsClick: () -> Unit, onModsClick: () -> Unit, onProfilesClick: () -> Unit)
+fun HomeScreen(onPlayClick: () -> Unit, onSettingsClick: () -> Unit, onModsClick: () -> Unit, onProfilesClick: () -> Unit) {
     val bg = Color(0xFF100D1C); val purple = Color(0xFF9B6DFF)
     Box(modifier = Modifier.fillMaxSize().background(bg)) {
+        // Icon Mods (Puzzle)
         Text(text = "🧩", fontSize = 26.sp, modifier = Modifier.align(Alignment.TopStart).padding(16.dp).clickable { onModsClick() })
+        // Icon Profiles (Folder) - Geser dikit biar gak numpuk
         Text(text = "📁", fontSize = 26.sp, modifier = Modifier.align(Alignment.TopStart).padding(start = 50.dp, top = 16.dp).clickable { onProfilesClick() })
+        
         Column(modifier = Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text(text = "✦ NOVARA", color = purple, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(modifier = Modifier.height(8.dp))
             Text(text = "Minecraft Java Launcher", color = Color.LightGray, fontSize = 14.sp)
             Spacer(modifier = Modifier.height(40.dp))
-            Button(onClick = onPlayClick, shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = purple), modifier = Modifier.fillMaxWidth(0.8f)) { Text(text = "PLAY MINECRAFT", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+            Button(onClick = onPlayClick, shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = purple), modifier = Modifier.fillMaxWidth(0.8f)) { 
+                Text(text = "PLAY MINECRAFT", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp) 
+            }
             Spacer(modifier = Modifier.height(20.dp))
-            Text(text = "NOVARA LAUNCHER • v1.2", color = Color.Gray, fontSize = 11.sp)
+            Text(text = "NOVARA LAUNCHER • v1.3", color = Color.Gray, fontSize = 11.sp)
         }
-        IconButton(onClick = onSettingsClick, modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)) { Icon(imageVector = Icons.Default.Settings, contentDescription = "Settings", tint = Color.LightGray, modifier = Modifier.size(28.dp)) }
+        IconButton(onClick = onSettingsClick, modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)) { 
+            Icon(imageVector = Icons.Default.Settings, contentDescription = "Settings", tint = Color.LightGray, modifier = Modifier.size(28.dp)) 
+        }
     }
 }
 
@@ -143,7 +158,7 @@ fun SettingsScreen(onBackClick: () -> Unit) {
         Spacer(modifier = Modifier.height(32.dp))
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Column(modifier = Modifier.weight(1f)) { Text(text = "Use Custom Java Arguments", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold); Text(text = "Advanced users only", color = Color.Gray, fontSize = 12.sp) }; Switch(checked = custom, onCheckedChange = { custom = it }, colors = SwitchDefaults.colors(checkedThumbColor = purple, checkedTrackColor = purple.copy(alpha = 0.5f))) }
         Spacer(modifier = Modifier.weight(1f))
-        Text(text = "Novara Launcher v1.2\nSettings saved automatically", color = Color.Gray, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text(text = "Novara Launcher v1.3\nSettings saved automatically", color = Color.Gray, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     } }
 }
 
