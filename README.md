@@ -1,14 +1,34 @@
-# Novara Launcher
+# ✦ Novara Launcher
 
-Launcher Minecraft Java buat HP, dibikin dari nol.
+> **Owner by Noah** 
 
-Tema ungu gelap, logo N kayak bintang nova.
+A lightweight, open-source Minecraft Java Launcher built from scratch for Android devices. Featuring a sleek dark purple theme inspired by the Nova star.
 
-## Status
-Baru mulai. Lagi bikin tampilan layar utama.
+## 🚀 Current Status: v1.3 Released
 
-## Rencana
-- Layar utama
-- Daftar versi Minecraft
-- Login Microsoft
-- Jalanin game di HP
+Novara v1.3 is now live! The core engine is fully functional with automatic JRE management and advanced customization.
+
+### ✅ Features in v1.3
+- **Smart Version Manager:** Supports MC 1.7.10 to 1.21.4 with auto-install.
+- **Auto JRE Engine:** Automatically downloads & extracts the required Java Runtime Environment.
+- **Advanced Graphics:** Custom RAM allocation, FPS limiter, Resolution Scale, and Renderer toggle (VirGL/Zink).
+- **Modpack Profiles:** Create and manage multiple modded instances easily.
+- **Mods Manager:** Toggle mods ON/OFF or delete them directly from the app.
+- **Elegant UI:** Smooth animations, splash screen, and a modern dark-purple aesthetic.
+
+## 🗺️ Roadmap to v2.0
+- [ ] **In-Game Launch Engine:** Directly launch Minecraft Java from the app.
+- [ ] **Virtual Joystick:** On-screen controls for mobile gameplay.
+- [ ] **3D Lobby Preview:** Interactive character preview in the main menu.
+- [ ] **Mod Browser:** Search and download mods directly inside Novara.
+
+## ⚠️ Disclaimer
+Novara is currently a **Launcher Manager & Downloader**. It prepares all necessary files (JRE, JARs, Libraries) but does not yet include the game rendering engine. Full in-game launching is coming in v2.0!
+
+## 🛠️ Built With
+- Kotlin & Jetpack Compose
+- GitHub Actions CI/CD
+- PojavLauncher JRE Android
+
+---
+*Created with passion by Noah.*
