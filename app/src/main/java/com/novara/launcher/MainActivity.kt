@@ -94,6 +94,7 @@ fun HomeScreen(onPlayClick: () -> Unit, onSettingsClick: () -> Unit, onModsClick
         IconButton(onClick = onSettingsClick, modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)) { Icon(imageVector = Icons.Default.Settings, contentDescription = "Settings", tint = Color.LightGray, modifier = Modifier.size(28.dp)) }
     }
 }
+
 @Composable
 fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
     val bg = Color(0xFF100D1C); val purple = Color(0xFF9B6DFF)
