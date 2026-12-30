@@ -45,9 +45,9 @@ fun LobbyScreen(onPlayClick: () -> Unit, onServersClick: () -> Unit, onModsClick
             Spacer(modifier = Modifier.height(20.dp))
             
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                FilterChip(onClick = onServersClick, label = { Text("Servers") })
-                FilterChip(onClick = onModsClick, label = { Text("Mods") })
-                FilterChip(onClick = onSettingsClick, label = { Text("Settings") })
+                OutlinedButton(onClick = onServersClick) { Text("Servers", color = Color.White) }
+                OutlinedButton(onClick = onModsClick) { Text("Mods", color = Color.White) }
+                OutlinedButton(onClick = onSettingsClick) { Text("Settings", color = Color.White) }
             }
         }
     }
