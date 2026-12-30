@@ -174,7 +174,7 @@ fun ModsScreen(onBackClick: () -> Unit) {
         Text(text = "Drop .jar files into the 'mods' folder via ZArchiver.", color = Color.Gray, fontSize = 12.sp)
         Spacer(modifier = Modifier.height(16.dp))
         if (mods.isEmpty()) Text(text = "No mods installed.", color = Color.Gray, fontSize = 14.sp)
-        else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) { items(mods) { file ->
+        else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) { items(mods) { file: File ->
             val enabled = file.name.endsWith(".jar") && !file.name.endsWith(".disabled")
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1A152E))) {
                 Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
