@@ -1,5 +1,5 @@
 package com.novara.launcher
-
+import android.util.Log
 import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
