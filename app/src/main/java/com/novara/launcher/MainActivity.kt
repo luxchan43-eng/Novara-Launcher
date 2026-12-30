@@ -159,3 +159,59 @@ fun ModsScreen(onBackClick: () -> Unit) {
 }
 
 data class McVersion(val name: String, var status: String, var progress: Int = 0, var info: String = "")
+fun launchMinecraft(context: Context, versionName: String) {
+    try {
+        // 1. Tentukan path-file penting
+        val jrePath = File(context.filesDir, "jre/bin/java").absolutePath
+        val mcJar = File(context.filesDir, "minecraft_$versionName.jar").absolutePath
+        val libsDir = File(context.filesDir, "libraries").absolutePath
+        val assetsDir = File(context.filesDir, "assets").absolutePath
+        
+        // 2. Susun Argument Java (INI KUNCI UTAMA!)
+        val args = mutableListOf<String>()
+        
+        // RAM Allocation (ambil dari settings)
+        val ram = context.getPrefs().getInt("ram_mb", 1024)
+        args.add("-Xmx${ram}m") 
+        args.add("-Xms${ram}m")
+        
+        // Main Class Minecraft
+        args.add("-cp")
+        args.add("$mcJar:$libsDir/*") // Classpath: JAR + semua library
+        args.add("net.minecraft.client.main.Main")
+        
+        // Argument Khusus Minecraft
+        args.add("--username")
+        args.add("NovaraPlayer") // Nanti diganti pake Local Account
+        args.add("--version")
+        args.add(versionName)
+        args.add("--gameDir")
+        args.add(context.filesDir.absolutePath)
+        args.add("--assetsDir")
+        args.add(assetsDir)
+        args.add("--assetIndex")
+        args.add(versionName.split(".").take(2).joinToString(".")) // Contoh: 1.21
+        args.add("--uuid")
+        args.add("00000000-0000-0000-0000-000000000000") // Offline UUID
+        args.add("--accessToken")
+        args.add("0") // Offline Token
+        
+        // 3. Jalankan Proses!
+        val processBuilder = ProcessBuilder(args)
+        processBuilder.directory(context.filesDir)
+        processBuilder.environment()["LD_LIBRARY_PATH"] = "$libsDir" // Penting buat natives!
+        
+        val process = processBuilder.start()
+        
+        // Optional: Log output buat debugging
+        Thread {
+            process.inputStream.bufferedReader().forEachLine { line ->
+                Log.d("NOVARA_LAUNCH", line)
+            }
+        }.start()
+        
+    } catch (e: Exception) {
+        e.printStackTrace()
+        // Tampilkan error ke user nanti
+    }
+}
