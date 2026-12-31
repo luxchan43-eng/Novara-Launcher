@@ -54,3 +54,40 @@ suspend fun downloadAndExtractJre(context: Context, version: McVersion): Boolean
     }
     return true
 }
+suspend fun installFabric(context: Context, versionName: String): String? = withContext(Dispatchers.IO) {
+    try {
+        val jsonStr = URL("https://meta.fabricmc.net/v2/versions/loader/$versionName/profile/json")
+            .openConnection().let { (it as HttpURLConnection).apply { connectTimeout = 10000; readTimeout = 15000 } }
+            .inputStream.bufferedReader().use { it.readText() }
+
+        val obj = org.json.JSONObject(jsonStr)
+        val mainClass = obj.optString("mainClass", "net.fabricmc.loader.impl.launch.knot.KnotClient")
+        val libs = obj.optJSONArray("libraries") ?: return@withContext mainClass
+        val libsDir = File(context.filesDir, "libraries")
+
+        for (i in 0 until libs.length()) {
+            val lib = libs.getJSONObject(i)
+            val name = lib.optString("name", "")
+            if (name.isEmpty()) continue
+            val parts = name.split(":")
+            if (parts.size < 3) continue
+
+            val group = parts[0]
+            val artifact = parts[1]
+            val ver = parts[2]
+            val baseUrl = lib.optString("url", "https://maven.fabricmc.net/").trimEnd('/')
+            val path = "${group.replace('.', '/')}/$artifact/$ver/$artifact-$ver.jar"
+            val dest = File(libsDir, path)
+
+            if (!dest.exists()) {
+                dest.parentFile?.mkdirs()
+                val url = "$baseUrl/$path"
+                downloadOne(url, dest)
+            }
+        }
+        mainClass
+    } catch (e: Exception) {
+        e.printStackTrace()
+        null
+    }
+}
