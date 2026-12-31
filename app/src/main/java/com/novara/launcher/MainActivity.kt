@@ -181,20 +181,24 @@ fun launchMinecraft(context: Context, versionName: String) {
         args.add("net.minecraft.client.main.Main")
         
         // Argument Khusus Minecraft
-        args.add("--username")
-        args.add("NovaraPlayer") // Nanti diganti pake Local Account
-        args.add("--version")
-        args.add(versionName)
-        args.add("--gameDir")
-        args.add(context.filesDir.absolutePath)
-        args.add("--assetsDir")
-        args.add(assetsDir)
-        args.add("--assetIndex")
-        args.add(versionName.split(".").take(2).joinToString(".")) // Contoh: 1.21
-        args.add("--uuid")
-        args.add("00000000-0000-0000-0000-000000000000") // Offline UUID
-        args.add("--accessToken")
-        args.add("0") // Offline Token
+val uname = context.getPrefs().getString("username", "NovaraPlayer") ?: "NovaraPlayer"
+val offlineUuid = java.util.UUID.nameUUIDFromBytes(("OfflinePlayer:$uname").toByteArray()).toString()
+val userUuid = context.getPrefs().getString("uuid", offlineUuid) ?: offlineUuid
+
+args.add("--username")
+args.add(uname)
+args.add("--version")
+args.add(versionName)
+args.add("--gameDir")
+args.add(context.filesDir.absolutePath)
+args.add("--assetsDir")
+args.add(assetsDir)
+args.add("--assetIndex")
+args.add(versionName.split(".").take(2).joinToString("."))
+args.add("--uuid")
+args.add(userUuid)
+args.add("--accessToken")
+args.add("0") // Offline Token
         
         // 3. Jalankan Proses!
         val processBuilder = ProcessBuilder(args)
