@@ -126,8 +126,13 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
             if (libs != null) for (i in 0 until libs.length()) { val a = libs.getJSONObject(i).optJSONObject("downloads")?.optJSONObject("artifact") ?: continue; val pth = a.optString("path", ""); val u = a.optString("url", ""); if (pth.isNotEmpty() && u.isNotEmpty()) list.add(pth to u) }
             val dir = File(context.filesDir, "libraries"); var done = 0; val tot = list.size
             for ((pth, u) in list) { val f = File(dir, pth); if (!f.exists()) { f.parentFile?.mkdirs(); val libDlOk = withContext(Dispatchers.IO) { try { val c = URL(u).openConnection() as HttpURLConnection; c.connectTimeout = 10000; c.readTimeout = 20000; c.inputStream.use { i -> f.outputStream().use { o -> val b = ByteArray(8192); var r: Int; while (i.read(b).also { r = it } != -1) o.write(b, 0, r) } }; c.disconnect(); true } catch (e: Exception) { e.printStackTrace(); f.delete(); false } }; if (!libDlOk) return@withContext false }; done++; val pc = if (tot > 0) done * 100 / tot else 100; withContext(Dispatchers.Main) { version.status = "Libs $done/$tot ($pc%)"; version.progress = pc } }
-            val info = "JAR: ${jarMB}MB • Libs: $done/$tot • Main: ${mainClass.substringAfterLast('.')}"
-            context.getPrefs().edit().putBoolean("installed_${version.name}", true).putString("info_${version.name}", info).apply(); withContext(Dispatchers.Main) { version.info = info; version.progress = 100 }; true 
+            withContext(Dispatchers.Main) { version.status = "Installing Fabric..." }
+val fabricMain = installFabric(context, version.name)
+context.getPrefs().edit().putString("mainClass_${version.name}", fabricMain ?: "net.minecraft.client.main.Main").apply()
+val info = "JAR: ${jarMB}MB • Libs: $done/$tot • Main: ${(fabricMain ?: mainClass).substringAfterLast('.')}"
+context.getPrefs().edit().putBoolean("installed_${version.name}", true).putString("info_${version.name}", info).apply()
+withContext(Dispatchers.Main) { version.info = info; version.progress = 100 }
+true
         } catch (e: Exception) { e.printStackTrace(); false } 
     }
     MaterialTheme { Column(modifier = Modifier.fillMaxSize().background(bg).padding(24.dp)) { Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(text = "← Back", color = Color.LightGray, fontSize = 16.sp, modifier = Modifier.clickable { onBackClick() }); Spacer(modifier = Modifier.weight(1f)); Text(text = "Select Version", color = purple, fontSize = 20.sp, fontWeight = FontWeight.Bold) }; Spacer(modifier = Modifier.height(24.dp)); LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) { itemsIndexed(versions) { _, version -> val busy = version.status.startsWith("JAR") || version.status.startsWith("Libs") || version.status.startsWith("Fetching") || version.status.startsWith("Downloading") || version.status.startsWith("Extracting"); val cc = when { version.status.startsWith("Installed") -> Color(0xFF2E7D32); busy -> Color(0xFF1565C0); else -> Color(0xFF1A152E) }; val st = when { version.status.startsWith("Installed") -> "✅ Installed"; busy -> version.status; else -> "Java Edition • Ready to install" }; Card(modifier = Modifier.fillMaxWidth().clickable { if (version.status == "Ready to install") { version.progress = 0; GlobalScope.launch(Dispatchers.Main) { version.status = if (realInstall(version)) "Installed" else "Failed ❌" } } else if (version.status.startsWith("Installed")) navController.navigate("launching/${version.name}") }, shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = cc)) { Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Text(text = "⛏️", fontSize = 24.sp); Spacer(modifier = Modifier.width(16.dp)); Column { Text(text = "Minecraft ${version.name}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp); Text(text = st, color = Color.LightGray, fontSize = 12.sp); if (version.status.startsWith("Installed") && version.info.isNotEmpty()) Text(text = version.info, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp); if (busy) LinearProgressIndicator(progress = { version.progress / 100f }, modifier = Modifier.fillMaxWidth().height(4.dp).padding(top = 8.dp), color = Color.White, trackColor = Color.White.copy(alpha = 0.3f)) } } } } } } }
@@ -178,7 +183,8 @@ fun launchMinecraft(context: Context, versionName: String) {
         // Main Class Minecraft
         args.add("-cp")
         args.add("$mcJar:$libsDir/*") // Classpath: JAR + semua library
-        args.add("net.minecraft.client.main.Main")
+        val launchMain = context.getPrefs().getString("mainClass_$versionName", "net.minecraft.client.main.Main") ?: "net.minecraft.client.main.Main"
+args.add(launchMain)
         
         // Argument Khusus Minecraft
 val uname = context.getPrefs().getString("username", "NovaraPlayer") ?: "NovaraPlayer"
