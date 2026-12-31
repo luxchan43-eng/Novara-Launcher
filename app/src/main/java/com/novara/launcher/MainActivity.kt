@@ -163,7 +163,16 @@ fun ModsScreen(onBackClick: () -> Unit) {
     MaterialTheme { Column(modifier = Modifier.fillMaxSize().background(bg).padding(24.dp)) { Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(text = "← Back", color = Color.LightGray, fontSize = 16.sp, modifier = Modifier.clickable { onBackClick() }); Spacer(modifier = Modifier.weight(1f)); Text(text = "Mods Manager", color = purple, fontSize = 20.sp, fontWeight = FontWeight.Bold) }; Spacer(modifier = Modifier.height(16.dp)); Text(text = "Drop .jar files into the 'mods' folder via ZArchiver.", color = Color.Gray, fontSize = 12.sp); Spacer(modifier = Modifier.height(16.dp)); if (mods.isEmpty()) { Text(text = "No mods installed.", color = Color.Gray, fontSize = 14.sp) } else { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { mods.forEach { file -> val enabled = file.name.endsWith(".jar") && !file.name.endsWith(".disabled"); Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1A152E))) { Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) { Column(modifier = Modifier.weight(1f)) { Text(text = file.nameWithoutExtension.removeSuffix(".disabled"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp); Text(text = "${file.length() / 1024} KB", color = Color.Gray, fontSize = 10.sp) }; Switch(checked = enabled, onCheckedChange = { val newName = if (enabled) file.name + ".disabled" else file.name.removeSuffix(".disabled"); file.renameTo(File(file.parentFile, newName)); refresh++ }, colors = SwitchDefaults.colors(checkedThumbColor = purple, checkedTrackColor = purple.copy(alpha = 0.5f))); Spacer(modifier = Modifier.width(8.dp)); Text(text = "🗑", fontSize = 18.sp, modifier = Modifier.clickable { file.delete(); refresh++ }) } } } } } } }
 }
 
-data class McVersion(val name: String, var status: String, var progress: Int = 0, var info: String = "")
+class McVersion(
+    val name: String,
+    initialStatus: String,
+    initialInfo: String = "",
+    initialProgress: Int = 0
+) {
+    var status by mutableStateOf(initialStatus)
+    var info by mutableStateOf(initialInfo)
+    var progress by mutableStateOf(initialProgress)
+}
 fun launchMinecraft(context: Context, versionName: String) {
     try {
         // 1. Tentukan path-file penting
