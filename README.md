@@ -32,3 +32,7 @@ Novara is currently a **Launcher Manager & Downloader**. It prepares all necessa
 
 ---
 *Created with passion by Noah.*
+## License & Credits
+- Licensed under GNU GPL v3.0 (see LICENSE file).
+- Based on / includes components from Zalith Launcher v1 (GPL-3.0) and PojavLauncher (GPL-3.0).
+- Unofficial modified build. Not affiliated with Zalith Launcher, PojavLauncher, or Mojang Studios.
