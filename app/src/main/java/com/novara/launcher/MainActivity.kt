@@ -119,6 +119,7 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
             val dir = File(context.filesDir, "libraries"); var done = 0; val tot = list.size
             for ((pth, u) in list) { val f = File(dir, pth); if (!f.exists()) { f.parentFile?.mkdirs(); val libDlOk = withContext(Dispatchers.IO) { try { val c = URL(u).openConnection() as HttpURLConnection; c.connectTimeout = 10000; c.readTimeout = 20000; c.inputStream.use { i -> f.outputStream().use { o -> val b = ByteArray(8192); var r: Int; while (i.read(b).also { r = it } != -1) o.write(b, 0, r) } }; c.disconnect(); true } catch (e: Exception) { e.printStackTrace(); f.delete(); false } }; if (!libDlOk) return@withContext false }; done++; val pc = if (tot > 0) done * 100 / tot else 100; withContext(Dispatchers.Main) { version.status = "Libs $done/$tot ($pc%)"; version.progress = pc } }
             withContext(Dispatchers.Main) { version.status = "Installing Fabric..." }
+            if (!installAssets(context, vj, version)) return@withContext false
 val fabricMain = installFabric(context, version.name)
 context.getPrefs().edit().putString("mainClass_${version.name}", fabricMain ?: "net.minecraft.client.main.Main").apply()
 val info = "JAR: ${jarMB}MB • Libs: $done/$tot • Main: ${(fabricMain ?: mainClass).substringAfterLast('.')}"
@@ -203,7 +204,7 @@ args.add(context.filesDir.absolutePath)
 args.add("--assetsDir")
 args.add(assetsDir)
 args.add("--assetIndex")
-args.add(versionName.split(".").take(2).joinToString("."))
+args.add(context.getPrefs().getString("assetIndex_$versionName", "") ?: "")
 args.add("--uuid")
 args.add(userUuid)
 args.add("--accessToken")
