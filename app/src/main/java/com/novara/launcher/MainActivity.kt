@@ -68,13 +68,14 @@ fun NovaraApp() {
     val nc = rememberNavController()
     NavHost(navController = nc, startDestination = Screens.SPLASH) {
         composable(Screens.SPLASH) { SplashScreen(onFinish = { nc.navigate(Screens.LOBBY) { popUpTo(Screens.SPLASH) { inclusive = true } } }) }
-        composable(Screens.LOBBY) { LobbyScreen(onPlayClick = { nc.navigate(Screens.VERSION_SELECT) }, onServersClick = {}, onModsClick = { nc.navigate(Screens.MODS) }, onSettingsClick = { nc.navigate(Screens.SETTINGS) }) }
+        composable(Screens.LOBBY) { LobbyScreen(onPlayClick = { nc.navigate(Screens.VERSION_SELECT) }, onServersClick = { nc.navigate("controls") }, onModsClick = { nc.navigate(Screens.MODS) }, onSettingsClick = { nc.navigate(Screens.SETTINGS) }) }
         composable(Screens.HOME) { HomeScreen(onPlayClick = { nc.navigate(Screens.VERSION_SELECT) }, onSettingsClick = { nc.navigate(Screens.SETTINGS) }, onModsClick = { nc.navigate(Screens.MODS) }, onProfilesClick = { nc.navigate(Screens.PROFILES) }) }
         composable(Screens.VERSION_SELECT) { VersionScreen(onBackClick = { nc.popBackStack() }, navController = nc) }
         composable(route = Screens.LAUNCHING, arguments = listOf(navArgument("versionName") { type = NavType.StringType })) { LaunchingScreen(versionName = it.arguments?.getString("versionName") ?: "Unknown", onBackClick = { nc.popBackStack() }) }
         composable(Screens.SETTINGS) { SettingsScreen(onBackClick = { nc.popBackStack() }) }
         composable(Screens.MODS) { NovaraModsScreen(onBackClick = { nc.popBackStack() }) }
         composable(Screens.PROFILES) { ProfilesScreen(onBackClick = { nc.popBackStack() }) }
+        composable("controls") { ControlsScreen(onBackClick = { nc.popBackStack() }) }
     }
 }
 
