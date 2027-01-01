@@ -73,7 +73,7 @@ fun NovaraApp() {
         composable(Screens.VERSION_SELECT) { VersionScreen(onBackClick = { nc.popBackStack() }, navController = nc) }
         composable(route = Screens.LAUNCHING, arguments = listOf(navArgument("versionName") { type = NavType.StringType })) { LaunchingScreen(versionName = it.arguments?.getString("versionName") ?: "Unknown", onBackClick = { nc.popBackStack() }) }
         composable(Screens.SETTINGS) { SettingsScreen(onBackClick = { nc.popBackStack() }) }
-        composable(Screens.MODS) { ModsScreen(onBackClick = { nc.popBackStack() }) }
+        composable(Screens.MODS) { NovaraModsScreen(onBackClick = { nc.popBackStack() }) }
         composable(Screens.PROFILES) { ProfilesScreen(onBackClick = { nc.popBackStack() }) }
     }
 }
