@@ -46,10 +46,18 @@ fun NovaraModsScreen(onBackClick: () -> Unit) {
         }
     }
 
+    var showSearch by remember { mutableStateOf(false) }
+    if (showSearch) {
+        androidx.activity.compose.BackHandler { showSearch = false; refresh++ }
+        ModrinthScreen(onBackClick = { showSearch = false; refresh++ })
+        return
+    }
+
     Column(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF07061A), Color(0xFF151060)))).padding(16.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBackClick) { Icon(Icons.Default.ArrowBack, "Kembali", tint = Color.White) }
             Text("Mods", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = { showSearch = true }) { Text("Cari Mod", color = Color.White) }
             Button(onClick = { picker.launch(arrayOf("*/*")) }, colors = ButtonDefaults.buttonColors(containerColor = blue)) {
                 Icon(Icons.Default.Add, null, tint = Color.White)
                 Spacer(Modifier.width(6.dp))
