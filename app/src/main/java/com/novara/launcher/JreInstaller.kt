@@ -14,8 +14,8 @@ import java.net.URL
 // GANTI dengan link .tar.xz milik Anda (mis. dari GitHub Releases).
 // Build PojavLauncher biasanya terdiri dari 2 file: universal + bin-arm64.
 private val JRE_URLS = listOf(
-    "GANTI_LINK_universal.tar.xz",
-    "GANTI_LINK_bin-arm64.tar.xz"
+    "https://raw.githubusercontent.com/FCL-Team/FoldCraftLauncher/abc34f20bee747b02a29a301f642217a74418698/FCL/src/main/jreAssets/app_runtime/java/jre21/universal.tar.xz",
+    "https://raw.githubusercontent.com/FCL-Team/FoldCraftLauncher/abc34f20bee747b02a29a301f642217a74418698/FCL/src/main/jreAssets/app_runtime/java/jre21/bin-arm64.tar.xz"
 )
 
 suspend fun installJre(context: Context, version: McVersion): Boolean = withContext(Dispatchers.IO) {
