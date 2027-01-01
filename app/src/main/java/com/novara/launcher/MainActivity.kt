@@ -104,8 +104,7 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
     
     suspend fun realInstall(version: McVersion): Boolean = withContext(Dispatchers.IO) { 
         try { 
-                        if (!installJre(context, version)) return@withContext falsecontext.filesDir, "jre"); val jreBin = File(jreDir, "bin/java")
-           
+                        if (!installJre(context, version)) return@withContext false
             withContext(Dispatchers.Main) { version.status = "Fetching metadata..." }
             val arr = JSONObject(fetchText("https://launchermeta.mojang.com/mc/game/version_manifest.json")).getJSONArray("versions"); var vUrl = ""
             for (i in 0 until arr.length()) { val o = arr.getJSONObject(i); if (o.getString("id") == version.name) { vUrl = o.getString("url"); break } }
