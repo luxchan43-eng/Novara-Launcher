@@ -104,16 +104,8 @@ fun VersionScreen(onBackClick: () -> Unit, navController: NavHostController) {
     
     suspend fun realInstall(version: McVersion): Boolean = withContext(Dispatchers.IO) { 
         try { 
-            val jreDir = File(context.filesDir, "jre"); val jreBin = File(jreDir, "bin/java")
-            if (!jreBin.exists()) {
-                withContext(Dispatchers.Main) { version.status = "Downloading JRE..." }
-                val jreUrl = "https://github.com/PojavLauncherTeam/JREAndroid/releases/download/v21.0.2/jre-21.0.2-android-arm64.zip"; val jreZip = File(context.cacheDir, "jre.zip")
-                val dlOk = withContext(Dispatchers.IO) { try { val c = URL(jreUrl).openConnection() as HttpURLConnection; c.connectTimeout = 10000; c.readTimeout = 20000; c.inputStream.use { i -> jreZip.outputStream().use { o -> val b = ByteArray(8192); var r: Int; while (i.read(b).also { r = it } != -1) o.write(b, 0, r) } }; c.disconnect(); true } catch (e: Exception) { e.printStackTrace(); jreZip.delete(); false } }
-                if (!dlOk) { withContext(Dispatchers.Main) { version.status = "JRE Download Failed ❌" }; return@withContext false }
-                withContext(Dispatchers.Main) { version.status = "Extracting JRE..." }
-                try { ZipFile(jreZip).use { zip -> zip.entries().asSequence().forEach { entry -> val outFile = File(jreDir, entry.name); if (entry.isDirectory) outFile.mkdirs() else { outFile.parentFile?.mkdirs(); zip.getInputStream(entry).use { input -> outFile.outputStream().use { output -> input.copyTo(output) } }; outFile.setExecutable(true) } } }; jreZip.delete() } catch (e: Exception) { e.printStackTrace(); withContext(Dispatchers.Main) { version.status = "JRE Extract Failed ❌" }; return@withContext false }
-                withContext(Dispatchers.Main) { version.status = "JRE Ready ✅" }
-            }
+                        if (!installJre(context, version)) return@withContext falsecontext.filesDir, "jre"); val jreBin = File(jreDir, "bin/java")
+           
             withContext(Dispatchers.Main) { version.status = "Fetching metadata..." }
             val arr = JSONObject(fetchText("https://launchermeta.mojang.com/mc/game/version_manifest.json")).getJSONArray("versions"); var vUrl = ""
             for (i in 0 until arr.length()) { val o = arr.getJSONObject(i); if (o.getString("id") == version.name) { vUrl = o.getString("url"); break } }
