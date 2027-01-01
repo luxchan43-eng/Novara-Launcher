@@ -175,6 +175,7 @@ fun launchMinecraft(context: Context, versionName: String) {
         
         // 2. Susun Argument Java (INI KUNCI UTAMA!)
         val args = mutableListOf<String>()
+        args.add(jrePath)
         
         // RAM Allocation (ambil dari settings)
         val ram = context.getPrefs().getInt("ram_mb", 1024)
@@ -182,8 +183,9 @@ fun launchMinecraft(context: Context, versionName: String) {
         args.add("-Xms${ram}m")
         
         // Main Class Minecraft
+        val jars = File(libsDir).walkTopDown().filter { it.extension == "jar" }.joinToString(":") { it.absolutePath }
         args.add("-cp")
-        args.add("$mcJar:$libsDir/*") // Classpath: JAR + semua library
+args.add("$mcJar:$jars")// Classpath: JAR + semua library
         val launchMain = context.getPrefs().getString("mainClass_$versionName", "net.minecraft.client.main.Main") ?: "net.minecraft.client.main.Main"
 args.add(launchMain)
         
