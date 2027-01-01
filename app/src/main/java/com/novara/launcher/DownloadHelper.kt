@@ -56,9 +56,9 @@ suspend fun downloadAndExtractJre(context: Context, version: McVersion): Boolean
 }
 suspend fun installFabric(context: Context, versionName: String): String? = withContext(Dispatchers.IO) {
     try {
-        val jsonStr = URL("https://meta.fabricmc.net/v2/versions/loader/$versionName/profile/json")
-            .openConnection().let { (it as HttpURLConnection).apply { connectTimeout = 10000; readTimeout = 15000 } }
-            .inputStream.bufferedReader().use { it.readText() }
+val list = org.json.JSONArray(fetchText("https://meta.fabricmc.net/v2/versions/loader/$versionName"))
+val loader = list.getJSONObject(0).getJSONObject("loader").getString("version")
+val jsonStr = fetchText("https://meta.fabricmc.net/v2/versions/loader/$versionName/$loader/profile/json")
 
         val obj = org.json.JSONObject(jsonStr)
         val mainClass = obj.optString("mainClass", "net.fabricmc.loader.impl.launch.knot.KnotClient")
