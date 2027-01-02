@@ -149,10 +149,16 @@ fun LobbyScreen(
     }
 
     if (showAbout) {
+        val hasilJava = remember {
+            java.io.File(context.filesDir, "jre").walkTopDown()
+                .firstOrNull { it.name == "libjli.so" }
+                ?.let { NativeLib.cekJava(it.absolutePath) }
+                ?: "Java belum diunduh"
+        }
         AlertDialog(
             onDismissRequest = { showAbout = false },
             title = { Text("Novara Launcher") },
-                        text = { Text("Launcher Minecraft Java untuk Android.\nLisensi GPL-3.0.\nJava dari proyek Fold Craft Launcher (FCL).\n${NativeLib.halo()}") },
+                        text = { Text("Launcher Minecraft Java untuk Android.\nLisensi GPL-3.0.\nJava dari proyek Fold Craft Launcher (FCL).\n${NativeLib.halo()}\n$hasilJava") },
             confirmButton = { TextButton(onClick = { showAbout = false }) { Text("OK") } }
         )
     }
