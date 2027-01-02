@@ -6,4 +6,5 @@ object NativeLib {
     }
 
     external fun halo(): String
+    external fun cekJava(lokasi: String): String
 }
