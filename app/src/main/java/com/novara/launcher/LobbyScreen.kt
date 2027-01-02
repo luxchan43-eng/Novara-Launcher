@@ -79,7 +79,12 @@ fun LobbyScreen(
         }
     }
 
-    var segera by remember { mutableStateOf<String?>(null) }
+    var cari by remember { mutableStateOf<String?>(null) }
+    cari?.let { jenis ->
+        androidx.activity.compose.BackHandler { cari = null }
+        ModrinthScreen(onBackClick = { cari = null }, type = jenis)
+        return
+    }
 
     Box(
         Modifier.fillMaxSize().background(
@@ -100,8 +105,8 @@ fun LobbyScreen(
             ) {
                 Pil("Main", aktif = true) {}
                 Pil("Mod", onClick = onModsClick)
-                Pil("Resource Pack") { segera = "Resource Pack" }
-                Pil("Shader") { segera = "Shader" }
+                Pil("Resource Pack") { cari = "resourcepack" }
+                Pil("Shader") { cari = "shader" }
                 Pil("Terpasang", onClick = onModsClick)
                 Pil("Pengaturan", onClick = onSettingsClick)
             }
@@ -141,15 +146,6 @@ fun LobbyScreen(
             Pil("Kontrol", onClick = onServersClick)
             Pil("Tentang") { showAbout = true }
         }
-    }
-
-    segera?.let { nama ->
-        AlertDialog(
-            onDismissRequest = { segera = null },
-            title = { Text(nama) },
-            text = { Text("Segera hadir di Novara.") },
-            confirmButton = { TextButton(onClick = { segera = null }) { Text("OK") } }
-        )
     }
 
     if (showAbout) {
