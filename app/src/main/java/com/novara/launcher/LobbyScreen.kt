@@ -152,7 +152,7 @@ fun LobbyScreen(
         AlertDialog(
             onDismissRequest = { showAbout = false },
             title = { Text("Novara Launcher") },
-            text = { Text("Launcher Minecraft Java untuk Android.\nLisensi GPL-3.0.\nJava dari proyek Fold Craft Launcher (FCL).") },
+                        text = { Text("Launcher Minecraft Java untuk Android.\nLisensi GPL-3.0.\nJava dari proyek Fold Craft Launcher (FCL).\n${NativeLib.halo()}") },
             confirmButton = { TextButton(onClick = { showAbout = false }) { Text("OK") } }
         )
     }
