@@ -154,7 +154,7 @@ fun ModrinthScreen(onBackClick: () -> Unit, type: String = "mod") {
                                     status[mod.id] = if (downloadMod(context, mod.id, gameVersion, type)) "Terpasang" else "Gagal"
                                 }
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = blue)
+                            colors = ButtonDefaults.buttonColors(containerColor = blue, disabledContainerColor = Color(0xFF3A3F75), disabledContentColor = Color.White)
                         ) { Text(state ?: "Unduh") }
                     }
                 }
