@@ -11,18 +11,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,7 +25,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -86,78 +79,77 @@ fun LobbyScreen(
         }
     }
 
-    BoxWithConstraints(
+    var segera by remember { mutableStateOf<String?>(null) }
+
+    Box(
         Modifier.fillMaxSize().background(
             Brush.verticalGradient(listOf(Color(0xFF03020F), Color(0xFF151060), Color(0xFF060420)))
         )
     ) {
-        val mendatar = maxWidth > maxHeight
         LangitBintang()
 
-        Row(Modifier.align(Alignment.TopStart).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("✦", color = BiruMuda, fontSize = 36.sp)
-            Spacer(Modifier.width(10.dp))
-            Column {
-                Text("Novara", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text("Minecraft Launcher", color = BiruMuda, fontSize = 12.sp)
-            }
-        }
-        IconButton(onClick = onSettingsClick, modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)) {
-            Icon(Icons.Filled.Settings, "Pengaturan", tint = Color.White)
-        }
-
-        val kotak = @Composable {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Kotak(Icons.Filled.KeyboardArrowDown, "Unduh", onPlayClick)
-                Kotak(Icons.Filled.Build, "Mods", onModsClick)
-                Kotak(Icons.Filled.Share, "Server", onServersClick)
-                Kotak(Icons.Filled.Info, "Tentang") { showAbout = true }
-            }
-        }
-        val mainkan = @Composable {
-            Column(Modifier.width(260.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Kaca)
-                        .border(1.dp, Tepi, RoundedCornerShape(18.dp))
-                        .clickable(onClick = onPlayClick).padding(horizontal = 16.dp, vertical = 10.dp)
-                ) {
-                    Text(if (terpasang != null) "Minecraft $terpasang" else "Pilih versi", color = Color.White, fontWeight = FontWeight.Bold)
-                    Text(if (terpasang != null) "Sudah diunduh" else "Belum ada versi terpasang", color = BiruMuda, fontSize = 12.sp)
-                }
-                Button(
-                    onClick = onPlayClick,
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Biru),
-                    modifier = Modifier.fillMaxWidth().height(56.dp)
-                ) {
-                    Icon(Icons.Filled.PlayArrow, null, tint = Color.White)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Main", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                }
+        Row(
+            Modifier.align(Alignment.TopStart).fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("✦", color = BiruMuda, fontSize = 30.sp)
+            Spacer(Modifier.width(12.dp))
+            Row(
+                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Pil("Main", aktif = true) {}
+                Pil("Mod", onClick = onModsClick)
+                Pil("Resource Pack") { segera = "Resource Pack" }
+                Pil("Shader") { segera = "Shader" }
+                Pil("Terpasang", onClick = onModsClick)
+                Pil("Pengaturan", onClick = onSettingsClick)
             }
         }
 
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-            if (mendatar) {
-                Row(
-                    Modifier.fillMaxWidth().padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom
-                ) { kotak(); mainkan() }
-            } else {
-                Column(
-                    Modifier.fillMaxWidth().padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) { mainkan(); kotak() }
-            }
-            Row(Modifier.fillMaxWidth().background(Color(0xCC07051C)), horizontalArrangement = Arrangement.SpaceAround) {
-                ItemNav(Icons.Filled.Home, "Beranda", aktif = true) {}
-                ItemNav(Icons.Filled.Menu, "Versi", onClick = onPlayClick)
-                ItemNav(Icons.Filled.Settings, "Pengaturan", onClick = onSettingsClick)
-                ItemNav(Icons.Filled.Person, username) { showAcc = true }
-            }
+        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("NOVARA", color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 4.sp)
+            Text("L A U N C H E R", color = BiruMuda, fontSize = 13.sp)
         }
+
+        Column(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 64.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Button(
+                onClick = onPlayClick,
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(containerColor = Biru),
+                modifier = Modifier.width(200.dp).height(52.dp)
+            ) {
+                Icon(Icons.Filled.PlayArrow, null, tint = Color.White)
+                Spacer(Modifier.width(6.dp))
+                Text("MAIN", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (terpasang != null) "Minecraft $terpasang • Sudah diunduh" else "Belum ada versi terpasang",
+                color = BiruMuda,
+                fontSize = 12.sp
+            )
+        }
+
+        Box(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
+            Pil(username) { showAcc = true }
+        }
+        Row(Modifier.align(Alignment.BottomEnd).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pil("Kontrol", onClick = onServersClick)
+            Pil("Tentang") { showAbout = true }
+        }
+    }
+
+    segera?.let { nama ->
+        AlertDialog(
+            onDismissRequest = { segera = null },
+            title = { Text(nama) },
+            text = { Text("Segera hadir di Novara.") },
+            confirmButton = { TextButton(onClick = { segera = null }) { Text("OK") } }
+        )
     }
 
     if (showAbout) {
@@ -195,28 +187,14 @@ fun LobbyScreen(
 }
 
 @Composable
-private fun Kotak(ikon: ImageVector, label: String, onClick: () -> Unit) {
-    Column(
-        Modifier.size(76.dp).clip(RoundedCornerShape(18.dp)).background(Kaca)
-            .border(1.dp, Tepi, RoundedCornerShape(18.dp)).clickable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+private fun Pil(label: String, aktif: Boolean = false, onClick: () -> Unit) {
+    val bentuk = RoundedCornerShape(50)
+    Box(
+        Modifier.clip(bentuk).background(if (aktif) Biru else Kaca)
+            .border(1.dp, Tepi, bentuk).clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        Icon(ikon, null, tint = Color.White)
-        Spacer(Modifier.height(6.dp))
-        Text(label, color = Color.White, fontSize = 12.sp)
-    }
-}
-
-@Composable
-private fun ItemNav(ikon: ImageVector, label: String, aktif: Boolean = false, onClick: () -> Unit) {
-    val warna = if (aktif) Color(0xFF4D7CFF) else BiruMuda
-    Column(
-        Modifier.clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(ikon, null, tint = warna)
-        Text(label, color = warna, fontSize = 11.sp, maxLines = 1)
+        Text(label, color = Color.White, fontSize = 13.sp, maxLines = 1)
     }
 }
 
