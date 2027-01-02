@@ -41,8 +41,9 @@ private fun modrinthGet(url: String): String {
     return c.inputStream.bufferedReader().use { it.readText() }
 }
 
-private fun searchMods(query: String, gameVersion: String): List<ModHit> {
-    val facets = """[["project_type:mod"],["categories:fabric"],["versions:$gameVersion"]]"""
+private fun searchMods(query: String, gameVersion: String, type: String): List<ModHit> {
+    val fabric = if (type == "mod") """["categories:fabric"],""" else ""
+    val facets = """[["project_type:$type"],$fabric["versions:$gameVersion"]]"""
     val url = "https://api.modrinth.com/v2/search?limit=20&query=${enc(query)}&facets=${enc(facets)}"
     val hits = JSONObject(modrinthGet(url)).getJSONArray("hits")
     return (0 until hits.length()).map {
@@ -51,17 +52,27 @@ private fun searchMods(query: String, gameVersion: String): List<ModHit> {
     }
 }
 
-private suspend fun downloadMod(context: Context, projectId: String, gameVersion: String): Boolean = withContext(Dispatchers.IO) {
+private suspend fun downloadMod(context: Context, projectId: String, gameVersion: String, type: String): Boolean = withContext(Dispatchers.IO) {
     try {
+        val loader = when (type) {
+            "resourcepack" -> "minecraft"
+            "shader" -> "iris"
+            else -> "fabric"
+        }
+        val folder = when (type) {
+            "resourcepack" -> "resourcepacks"
+            "shader" -> "shaderpacks"
+            else -> "mods"
+        }
         val url = "https://api.modrinth.com/v2/project/$projectId/version" +
-            "?loaders=${enc("[\"fabric\"]")}&game_versions=${enc("[\"$gameVersion\"]")}"
+            "?loaders=${enc("[\"$loader\"]")}&game_versions=${enc("[\"$gameVersion\"]")}"
         val files = JSONArray(modrinthGet(url)).getJSONObject(0).getJSONArray("files")
         var file = files.getJSONObject(0)
         for (i in 0 until files.length()) {
             if (files.getJSONObject(i).optBoolean("primary")) file = files.getJSONObject(i)
         }
         val name = File(file.getString("filename")).name
-        val modsDir = File(context.filesDir, "mods").apply { mkdirs() }
+        val modsDir = File(context.filesDir, folder).apply { mkdirs() }
         val temp = File(modsDir, "$name.part")
         downloadOne(file.getString("url"), temp) && temp.renameTo(File(modsDir, name))
     } catch (e: Exception) {
@@ -71,7 +82,7 @@ private suspend fun downloadMod(context: Context, projectId: String, gameVersion
 }
 
 @Composable
-fun ModrinthScreen(onBackClick: () -> Unit) {
+fun ModrinthScreen(onBackClick: () -> Unit, type: String = "mod") {
     val context = LocalContext.current
     val blue = Color(0xFF2F5BFF)
     val gameVersion = remember {
@@ -91,7 +102,7 @@ fun ModrinthScreen(onBackClick: () -> Unit) {
             message = "Memuat..."
             hits = emptyList()
             try {
-                hits = withContext(Dispatchers.IO) { searchMods(query, gameVersion) }
+                hits = withContext(Dispatchers.IO) { searchMods(query, gameVersion, type) }
                 message = if (hits.isEmpty()) "Tidak ada hasil" else ""
             } catch (e: Exception) {
                 message = "Gagal mencari. Cek internet."
@@ -103,14 +114,19 @@ fun ModrinthScreen(onBackClick: () -> Unit) {
     Column(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF07061A), Color(0xFF151060)))).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBackClick) { Icon(Icons.Default.ArrowBack, "Kembali", tint = Color.White) }
-            Text("Cari Mod (Fabric $gameVersion)", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            val judul = when (type) {
+                "resourcepack" -> "Resource Pack"
+                "shader" -> "Shader"
+                else -> "Cari Mod (Fabric)"
+            }
+            Text("$judul $gameVersion", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
                 singleLine = true,
-                placeholder = { Text("Nama mod...") },
+                placeholder = { Text("Cari nama...") },
                 colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White),
                 modifier = Modifier.weight(1f)
             )
@@ -135,7 +151,7 @@ fun ModrinthScreen(onBackClick: () -> Unit) {
                             onClick = {
                                 status[mod.id] = "Mengunduh..."
                                 scope.launch {
-                                    status[mod.id] = if (downloadMod(context, mod.id, gameVersion)) "Terpasang" else "Gagal"
+                                    status[mod.id] = if (downloadMod(context, mod.id, gameVersion, type)) "Terpasang" else "Gagal"
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = blue)
